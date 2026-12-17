@@ -196,6 +196,11 @@ const PRICE_DEFS = [
   ['tube8','Sakrete 8 in. × 48 in. form tube',11.28],
   ['tube12','Quikrete QUIK-TUBE 12 in. × 48 in. form tube',16.28],
   ['rebar4','#4 rebar, 1/2 in. × 4 ft',7.58],
+  ['h','Ready-mix truck (Florida estimates)'],
+  ['rmYard','Ready-mix concrete, 3,000 psi, per yd',160],
+  ['rmShort','Short-load fee, per yd under the minimum',40],
+  ['rmDelivery','Delivery / fuel / environmental fee',90],
+  ['crewSqft','Place & finish crew, per sq ft',8],
   ['h','Pressure-treated lumber (each)'],
   ['pc_4x4_8','4x4 × 8 ft post',10.58],
   ['pc_4x4_10','4x4 × 10 ft post',16.98],
@@ -241,7 +246,7 @@ const DEFAULTS = {
   frontPosts:5, rearPosts:5, beam:'2x8', beamPly:2,
   rafter:'2x4', rafterOC:3, purlins:true, purlinOC:2,
   panel:'auto', lapIn:6, roofColor:'galvalume', showFraming:false,
-  padT:4, bag:80, waste:10, forms:true,
+  padT:4, bag:80, waste:10, forms:true, pour:'bags', rmMinYd:7, pierTruck:true, pourCrew:false,
   piers:true, pierCount:4, pierDia:12, pierDepth:1.5, pierRebar:true,
   eqTractor:false, eqLoader:true, eqBackhoe:true, eqRopsDown:false, eqJD:false, eqPush:false, eqCart:false, cartL:96, cartW:50, cartH:30, eqDR:false, eqDRType:'walk',
   views:{rear:true, iso:true, side:false, plan:false}, isoFront:false,
@@ -314,7 +319,11 @@ const SCHEMA = [
   ]},
   {id:'concrete', title:'Concrete pad', open:false, lean:true, fields:[
     {k:'padT', type:'select', num:true, label:'Form depth', options:[[4,'4 in'],[5,'5 in'],[6,'6 in'],[8,'8 in']]},
-    {k:'bag', type:'select', num:true, label:'Bag size', options:[[80,'80 lb (0.60 cu ft)'],[60,'60 lb (0.45 cu ft)']]},
+    {k:'pour', type:'select', label:'Pour method', options:[['bags','Bags — dry pour or mixed'],['truck','Wet pour — ready-mix truck']]},
+    {k:'bag', type:'select', num:true, label:'Bag size', options:[[80,'80 lb (0.60 cu ft)'],[60,'60 lb (0.45 cu ft)']], when:s=>s.pour==='bags'},
+    {k:'rmMinYd', label:'Truck minimum before short-load fee', unit:'yd', min:0, max:12, step:0.5, when:s=>s.pour==='truck'},
+    {k:'pierTruck', type:'check', label:'Fill the sonotube piers from the truck too', when:s=>s.pour==='truck'&&s.piers},
+    {k:'pourCrew', type:'check', label:'Hire a crew to place & finish', hint:'priced per sq ft', when:s=>s.pour==='truck'},
     {k:'waste', label:'Extra for waste', unit:'%', min:0, max:30, step:1},
     {k:'forms', type:'check', label:'Include form boards & stakes'},
   ]},
@@ -491,6 +500,11 @@ function compute(s){
     spread(1.5,s.L-1.5,nA).forEach(x=>c.pierPos.push([x,1.6]));
     spread(1.5,s.L-1.5,nB).forEach(x=>c.pierPos.push([x,s.W-1.6]));
   }
+  // ready-mix truck order (rounded up to 1/4 yd)
+  c.truck = s.pour==='truck';
+  c.truckPiers = c.truck && s.piers && s.pierTruck;
+  const ydRaw = ((s.lean? c.padVol : 0) + (c.truckPiers? c.pierVol*s.pierCount : 0)) * (1+s.waste/100) / 27;
+  c.truckYd = Math.ceil(ydRaw*4 - 1e-9)/4;
   return c;
 }
 
@@ -541,14 +555,21 @@ function materials(s,c){
     const n=s.pierCount, vol=c.pierVol*n*(1+s.waste/100), bags=Math.ceil(vol/c.bagYield-1e-9);
     add('Foundation',`Concrete form tube, ${s.pierDia} in. × 4 ft`,n*c.tubesPer,P['tube'+s.pierDia],
         `${n} piers × ${c.tubesPer} tube${c.tubesPer>1?'s':''}; each pier ${fmtFt(c.pierLen)} long (${fmtFt(s.pierDepth)} below grade + ${fmtFt(c.pierAbove)} up to the frame)`);
-    add('Foundation',`Concrete mix, ${s.bag} lb bags (piers)`,bags,P['bag'+s.bag],`${r1(c.pierVol*n)} cu ft + ${s.waste}%`);
+    if(!c.truckPiers) add('Foundation',`Concrete mix, ${s.bag} lb bags (piers)`,bags,P['bag'+s.bag],`${r1(c.pierVol*n)} cu ft + ${s.waste}%`);
+    else add('Foundation','Pier concrete — from the ready-mix truck',1,0,`${r1(c.pierVol*n)} cu ft included in the truck order`);
     if(s.pierRebar) add('Foundation','#4 rebar, 4 ft',n*2*c.tubesPer,P.rebar4,'2 per pier');
   }
   if(!s.lean){ const sub=items.filter(i=>!(s.excl||{})[i.cat]).reduce((a,b)=>a+b.total,0), tax=sub*(P.taxPct||0)/100; return {items, sub, tax, total:sub+tax}; }
 
   // Concrete
-  add('Concrete pad',`Concrete mix, ${s.bag} lb bags`,c.bags,P['bag'+s.bag],
-      `${r1(c.leanL)}' × ${r1(s.padW)}' × ${s.padT}" = ${r1(c.padVol)} cu ft (${(c.padVol/27).toFixed(2)} cu yd) + ${s.waste}%`);
+  const padNote=`${r1(c.leanL)}' × ${r1(s.padW)}' × ${s.padT}" = ${r1(c.padVol)} cu ft (${(c.padVol/27).toFixed(2)} cu yd) + ${s.waste}%`;
+  if(!c.truck) add('Concrete pad',`Concrete mix, ${s.bag} lb bags`,c.bags,P['bag'+s.bag],padNote);
+  else {
+    add('Concrete pad',`Ready-mix concrete, wet pour (cu yd)`,c.truckYd,P.rmYard,padNote+(c.truckPiers?' · includes piers':'')+' · rounded up to ¼ yd');
+    if(c.truckYd<s.rmMinYd) add('Concrete pad',`Short-load fee (under ${s.rmMinYd} yd)`,c.truckYd,P.rmShort,'most plants charge this on small orders');
+    add('Concrete pad','Truck delivery / fuel / environmental fee',1,P.rmDelivery,'call the local plant to confirm');
+    if(s.pourCrew) add('Concrete pad','Crew to place & finish the slab (sq ft)',Math.round(c.padArea),P.crewSqft,'optional — labor estimate');
+  }
   if(s.forms){
     const fb = s.padT<=4?'2x4': s.padT<=6?'2x6':'2x8';
     const pcs=[...piecesFor(c.leanL),...piecesFor(c.leanL),...piecesFor(s.padW),...piecesFor(s.padW)];
@@ -1190,7 +1211,7 @@ function renderInfo(){
     st.push(['Roof pitch',`${c.pitch12.toFixed(1)} / 12`,`${c.angle.toFixed(1)}°`]);
     st.push(['Lean-to roof',`${Math.round(c.roofArea)} sq ft`,`${fmtFt(c.roofLen)} × ${fmtFt(c.slopeLen)} slope`]);
     st.push(['Pad',`${fmtFt(c.leanL)} × ${fmtFt(s.padW)}`,`${Math.round(c.padArea)} sq ft · ${(c.padVol/27).toFixed(2)} cu yd`]);
-    st.push(['Concrete',`${c.bags} bags`,`${s.bag} lb @ ${s.padT}" deep`]);
+    st.push(c.truck? ['Concrete',`${c.truckYd} yd truck`,`wet pour @ ${s.padT}" deep`] : ['Concrete',`${c.bags} bags`,`${s.bag} lb @ ${s.padT}" deep`]);
     st.push(['Posts',`${s.frontPosts} front · ${s.rearPosts} rear`,`${fmtFt(c.frontSpan)} o.c. front`]);
     st.push(['Rafters',`${c.rafX.length} × ${s.rafter}`,`@ ${fmtFt(s.rafterOC)} o.c.`]);
     const pc={}; c.panelCombo.forEach(l=>pc[l]=(pc[l]||0)+c.columns);
@@ -1479,7 +1500,8 @@ function assemblyHTML(){
   if(s.piers) steps.push(`Foundation: dig and set ${s.pierCount} sonotube piers under the frame rails, fill (${fmtFt(c.pierLen)} each). See detail F.`);
   if(s.lean&&c.slope>0){
     steps.push(`Layout: square the pad ${fmtFt(c.leanL)} × ${fmtFt(s.padW)} against the trailer side; set ${s.padT}" forms and stakes.`,
-      `Pour the slab (${c.bags} bags of ${s.bag} lb mix, dry-pour or mixed), screed toward the outside edge for drainage, cure.`,
+      c.truck? `Wet pour: order ${c.truckYd} yd of ready-mix${c.truckPiers?' (pad + piers)':''}, have help and a wheelbarrow ready if the chute can't reach, screed toward the outside edge, float, broom finish, cure.`
+             : `Pour the slab (${c.bags} bags of ${s.bag} lb mix, dry-pour or mixed), screed toward the outside edge for drainage, cure.`,
       `Mark post centers: front row ${fmtFt(c.uPost)} out from the wall at ${fmtFt(c.frontSpan)} o.c.; rear row ${fmtFt(c.uRear)} off the wall. Anchor post bases (A).`,
       `Stand and brace the posts: front cut to ${fmtFt(s.postClear)}, rear cut to ${fmtFt(c.rearPostLen)}. Check heights with a string line.`,
       `Set post caps and the ${['','single','doubled','tripled'][s.beamPly]} ${s.beam} beams (B). Rear beam top at ${fmtFt(c.beamTopR)}, front beam top at ${fmtFt(c.beamTopF)} above grade.`,
