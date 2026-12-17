@@ -1,0 +1,1342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trailer Lean-To Planner</title>
+<meta name="description" content="Draw a construction trailer with a metal-roof lean-to and estimate posts, beams, roofing, concrete and cost.">
+<meta name="theme-color" content="#1f2a33">
+<style>
+:root{--bg:#f3f4f1;--card:#fff;--ink:#1d2329;--mut:#67717b;--line:#dde1e4;--acc:#c62828;--hd:#1f2a33;--warn:#9a5b00;--warnbg:#fff4e0;--bad:#b3261e;--badbg:#fdecea;--ok:#2e6b3a}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+header{background:var(--hd);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;flex:1;min-width:180px;font-weight:650;letter-spacing:.2px}
+header h1 small{display:block;font-weight:400;opacity:.7;font-size:12px}
+.hbtn{background:#33424f;color:#fff;border:0;border-radius:8px;padding:7px 11px;font:inherit;font-size:13px;cursor:pointer}
+.hbtn:active{transform:translateY(1px)}
+.layout{display:grid;gap:12px;padding:10px;max-width:1500px;margin:0 auto;grid-template-columns:minmax(0,1fr);grid-template-areas:"viewer" "equip" "info" "controls" "costs"}
+.viewer{grid-area:viewer;position:sticky;top:0;z-index:5;background:var(--bg);padding-top:4px;align-self:start}
+.info{grid-area:info}.equip{grid-area:equip}
+#equipFields .fields{padding:0;display:grid;gap:4px 18px}
+#equipPanel>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px;margin:-2px 0}
+#equipPanel>summary::-webkit-details-marker{display:none}
+#equipPanel>summary::after{content:"▸";margin-left:auto;color:var(--mut);transition:transform .15s}
+#equipPanel[open]>summary{margin-bottom:10px}
+#equipPanel[open]>summary::after{transform:rotate(90deg)}
+#equipPanel>summary em{font-style:normal;font-weight:400;font-size:12.5px;color:var(--mut)}
+#equipPanel.off #equipFields{opacity:.5;pointer-events:none}
+#equipPanel .offmsg{font-size:13px;color:var(--mut);margin:0 0 6px}.controls{grid-area:controls}.costs{grid-area:costs}
+.vbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
+.chip.on{background:var(--hd);color:#fff;border-color:var(--hd)}
+.vbar .sp{flex:1}
+.views{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.vcard{flex:0 0 100%;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
+.vhead{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600}
+.vhead span{flex:1}
+.vhead button{border:1px solid var(--line);background:#f7f7f7;border-radius:6px;font:inherit;font-size:12px;padding:3px 8px;cursor:pointer}
+.vbody{display:flex;justify-content:center;align-items:center;padding:4px}
+.vbody svg{width:100%;height:auto;max-height:36vh;display:block}
+.viewer.collapsed .views{display:none}
+.swipe{font-size:12px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h2{font-size:15px;margin:0 0 8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.stat{background:#f6f7f5;border-radius:8px;padding:7px 9px}
+.stat b{display:block;font-size:16px}
+.stat i{font-style:normal;font-size:12px;color:var(--mut)}
+.warns{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.w{border-radius:8px;padding:7px 10px;font-size:13px;background:var(--warnbg);color:var(--warn)}
+.w.bad{background:var(--badbg);color:var(--bad)}
+details.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+details.sec>summary{padding:11px 12px;font-weight:650;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::after{content:"▸";margin-left:auto;color:var(--mut);transition:transform .15s}
+details.sec[open]>summary::after{transform:rotate(90deg)}
+details.sec.off{opacity:.55}
+.fields{padding:2px 12px 12px;display:grid;gap:8px}
+.field{display:flex;align-items:center;gap:8px;min-height:38px}
+.field .lbl{flex:1;font-size:14px}
+.field .lbl em{display:block;font-style:normal;font-size:11.5px;color:var(--mut)}
+.field.check{gap:10px;cursor:pointer}
+.field.check input{width:20px;height:20px;accent-color:var(--hd)}
+.field.dis{opacity:.45;pointer-events:none}
+.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.inp input{width:62px;border:0;text-align:center;font:inherit;font-size:16px;padding:7px 2px;background:transparent;-moz-appearance:textfield}
+.inp input::-webkit-inner-spin-button,.inp input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.step{border:0;background:#f1f2f0;width:34px;height:36px;font-size:18px;cursor:pointer;color:var(--ink)}
+.unit{font-size:12px;color:var(--mut);padding:0 7px 0 2px;min-width:22px}
+select{font:inherit;font-size:15px;padding:7px 8px;border:1px solid var(--line);border-radius:9px;background:#fff;max-width:200px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.cat td{background:#f6f7f5;font-weight:650;border-bottom:0;padding-top:9px}
+tr.cat td.n{font-weight:650}
+td small{display:block;color:var(--mut);font-size:11.5px}
+tr.tot td{font-weight:700;font-size:15px;border-bottom:0}
+details.mcat{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}
+details.mcat>summary{display:flex;align-items:center;gap:10px;padding:9px 10px;background:#f6f7f5;cursor:pointer;list-style:none;font-weight:650}
+details.mcat>summary::-webkit-details-marker{display:none}
+details.mcat>summary::after{content:"▸";color:var(--mut);transition:transform .15s}
+details.mcat[open]>summary::after{transform:rotate(90deg)}
+.mchk{width:20px;height:20px;margin:0;accent-color:var(--hd);flex:none;cursor:pointer}
+.mname{flex:1}.mname small{display:block;font-weight:400;font-size:11.5px;color:var(--mut)}
+.mtot{white-space:nowrap}
+details.mcat.excl>summary .mname,details.mcat.excl>summary .mtot{color:var(--mut)}
+details.mcat.excl>summary .mtot{text-decoration:line-through}
+details.mcat.excl table{opacity:.5}
+details.mcat table th:first-child,details.mcat table td:first-child{padding-left:10px}
+details.mcat table th:last-child,details.mcat table td:last-child{padding-right:10px}
+details.mcat table tr:last-child td{border-bottom:0}
+table.totals{margin-top:4px}
+tr.sub td{color:var(--mut)}
+.prices{margin-top:12px}
+.prices summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}
+.pgrid{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;margin-top:8px;font-size:13.5px}
+.pgrid .ph{grid-column:1/-1;margin:8px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut)}
+.pgrid .psrc{grid-column:1/-1;margin:0;font-size:12px;color:var(--mut)}
+.pgrid input{width:84px;font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;text-align:right}
+.note{font-size:12px;color:var(--mut);margin-top:10px}
+footer{max-width:1500px;margin:0 auto;padding:4px 14px 30px;font-size:12px;color:var(--mut)}
+@media (max-width:600px){header{padding:8px 10px}header h1{font-size:16px;min-width:0}header h1 small{display:none}.hbtn{padding:6px 9px;font-size:12px}}
+.bpbtn{display:block;width:100%;margin:14px 0 4px;padding:14px;border:0;border-radius:10px;background:#0f3a6b;color:#fff;font:inherit;font-size:16px;font-weight:650;cursor:pointer;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:14px 14px}
+#fit h3{font-size:14px;margin:12px 0 6px}#fit:empty{display:none}
+.fitt td.ok{color:var(--ok);font-weight:700}.fitt td.bad{color:var(--bad);font-weight:700}.fitt td.warn{color:var(--warn);font-weight:700}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 14px;border-radius:9px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+@media (min-width:980px){
+  .layout{grid-template-columns:390px minmax(0,1fr);grid-template-areas:"controls viewer" "controls equip" "controls info" "controls costs";align-items:start}
+  #equipFields .fields{display:block;column-count:2;column-gap:28px}
+  #equipFields .field{break-inside:avoid;margin-bottom:4px}
+  .viewer{position:static}
+  .views{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));overflow:visible}
+  .vcard{flex:none}
+  .vbody svg{max-height:58vh}
+  .swipe,#collapseBtn{display:none}
+}
+@media print{
+  header .hbtn,.vbar,.controls,.prices,.vhead button{display:none!important}
+  .layout{display:block}.viewer{position:static}
+  .views{display:block}.vcard{margin-bottom:10px;break-inside:avoid}
+  .vbody svg{max-height:none}
+  body{background:#fff}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Trailer Lean-To Planner<small>Construction trailer · metal-roof lean-to · materials &amp; cost</small></h1>
+  <button class="hbtn" id="shareBtn" type="button">Copy link</button>
+  <button class="hbtn" id="printBtn" type="button">Print</button>
+  <button class="hbtn" id="resetBtn" type="button">Reset</button>
+</header>
+
+<main class="layout">
+  <section class="viewer" id="viewer">
+    <div class="vbar" id="vbar">
+      <span id="chips"></span>
+      <span class="sp"></span>
+      <span class="swipe" id="swipeHint"></span>
+      <button class="chip" id="collapseBtn" type="button">Hide</button>
+    </div>
+    <div class="views" id="views"></div>
+  </section>
+
+  <details class="equip card" id="equipPanel" open>
+    <summary><span>Equipment on the pad</span><em id="equipSum"></em></summary>
+    <div id="equipFields"></div>
+    <div id="fit"></div>
+  </details>
+
+  <section class="info card" id="info">
+    <div class="stats" id="stats"></div>
+    <div class="warns" id="warns"></div>
+  </section>
+
+  <section class="controls" id="controls"></section>
+
+  <section class="costs card" id="costs">
+    <h2>Materials &amp; cost</h2>
+    <div id="matTable"></div>
+    <details class="prices" id="pricesBox">
+      <summary>Edit unit prices</summary>
+      <div class="pgrid" id="pgrid"></div>
+      <button class="chip" id="resetPrices" type="button" style="margin-top:10px">Reset prices</button>
+    </details>
+    <button type="button" class="bpbtn" id="bpBtn">Open blueprint &amp; materials checklist ↗</button>
+    <p class="note" id="priceNote"></p><p class="note">Prices change often, so check them before you buy, and edit any of them to match your supplier. Quantities are estimates for planning, not an engineered design; check local code for snow/wind loads, post footings and setbacks.</p>
+  </section>
+</main>
+<footer>Settings are saved in this browser and in the page link, so “Copy link” shares the exact design.</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Constants
+   ========================================================= */
+const LUMBER = { '2x4':{t:1.5,d:3.5}, '2x6':{t:1.5,d:5.5}, '2x8':{t:1.5,d:7.25}, '2x10':{t:1.5,d:9.25}, '2x12':{t:1.5,d:11.25}, '4x4':{t:3.5,d:3.5} };
+const STOCK = [8,10,12,14,16,18,20];
+const PANEL_W = 3;              // ft coverage per metal panel
+const ROOF_COLORS = { galvalume:['Galvalume','#b9c0c6'], charcoal:['Charcoal','#4f555c'], red:['Barn red','#9b2d24'], green:['Forest green','#2f5e3b'], blue:['Ocean blue','#2f5577'], brown:['Burnished slate','#5b4a3f'], white:['White','#eef0f0'] };
+// Default prices: Home Depot Palm Coast #6363 (ZIP 32164), checked 2026-12-17.
+// Lumber is #2 pressure-treated Southern Yellow Pine. A board length without its own
+// price uses the "per ft" rate for that size.
+const PRICE_SOURCE = 'Home Depot Palm Coast #6363 (ZIP 32164), checked Dec 17, 2026';
+const PRICE_VER = 'hd-32164-2026-12-17';
+const PRICE_DEFS = [
+  ['h','Concrete'],
+  ['bag80','Quikrete 80 lb concrete mix',6.98],
+  ['bag60','Quikrete 60 lb concrete mix',5.24],
+  ['h','Foundation'],
+  ['tube8','Sakrete 8 in. × 48 in. form tube',11.28],
+  ['tube12','Quikrete QUIK-TUBE 12 in. × 48 in. form tube',16.28],
+  ['rebar4','#4 rebar, 1/2 in. × 4 ft',7.58],
+  ['h','Pressure-treated lumber (each)'],
+  ['pc_4x4_8','4x4 × 8 ft post',10.58],
+  ['pc_4x4_10','4x4 × 10 ft post',16.98],
+  ['lf_4x4','4x4 other lengths, per ft',1.70],
+  ['pc_2x4_8','2x4 × 8 ft',4.38],
+  ['pc_2x4_10','2x4 × 10 ft',8.98],
+  ['pc_2x4_12','2x4 × 12 ft',10.78],
+  ['lf_2x4','2x4 other lengths, per ft',0.90],
+  ['pc_2x6_12','2x6 × 12 ft',14.48],
+  ['pc_2x6_16','2x6 × 16 ft',19.68],
+  ['lf_2x6','2x6 other lengths, per ft',1.23],
+  ['pc_2x8_16','2x8 × 16 ft',25.98],
+  ['lf_2x8','2x8 other lengths, per ft',1.62],
+  ['pc_2x10_16','2x10 × 16 ft',37.78],
+  ['lf_2x10','2x10 other lengths, per ft',2.36],
+  ['pc_2x12_16','2x12 × 16 ft',46.28],
+  ['lf_2x12','2x12 other lengths, per ft',2.89],
+  ['h','Roofing'],
+  ['panel8','Gibraltar SM-Rib panel 3×8 ft',39.98],
+  ['panel10','Gibraltar SM-Rib panel 3×10 ft',49.98],
+  ['panel12','Gibraltar SM-Rib panel 3×12 ft',54.98],
+  ['panel14','Gibraltar SM-Rib panel 3×14 ft',69.98],
+  ['panel16','Gibraltar SM-Rib panel 3×16 ft',79.98],
+  ['flash','4×5 in. × 10 ft L-flashing',22.48],
+  ['screws','#10 × 1-1/2 in. roofing screws, 250',29.98],
+  ['h','Hardware'],
+  ['postBase','Simpson ABA44Z post base',14.98],
+  ['postCap','Simpson BC4Z post cap',14.26],
+  ['rafTie','Simpson H2.5AZ hurricane tie',0.98],
+  ['anchor','1/2 × 4-1/4 in. wedge anchor (each)',0.98],
+  ['stake','Form stake (estimate)',1.25],
+  ['misc','Nails, lags & misc. (allowance)',45],
+  ['h','Tax'],
+  ['taxPct','Sales tax (%)',7],
+].filter(Boolean);
+const DEFAULT_PRICES = Object.fromEntries(PRICE_DEFS.filter(p=>p[0]!=='h').map(p=>[p[0],p[2]]));
+
+const DEFAULTS = {
+  L:32, W:10, boxH:8.5, floorH:2.75, tongue:6, wheels:true, axles:2, axlePos:40, tireIn:29,
+  doorW:6, doorH:6.75, windows:2,
+  lean:true, side:'right', leanFull:true, leanL:32, leanStart:0,
+  padW:10, postClear:7, overhang:1, endOH:0,
+  frontPosts:5, rearPosts:5, beam:'2x8', beamPly:2,
+  rafter:'2x4', rafterOC:3, purlins:true, purlinOC:2,
+  panel:'auto', lapIn:6, roofColor:'galvalume', showFraming:false,
+  padT:4, bag:80, waste:10, forms:true,
+  piers:true, pierCount:4, pierDia:12, pierDepth:1.5, pierRebar:true,
+  eqTractor:false, eqLoader:true, eqBackhoe:true, eqRopsDown:false, eqJD:false, eqPush:false, eqCart:false, cartL:96, cartW:50, cartH:30, eqDR:false, eqDRType:'walk',
+  views:{rear:true, iso:true, side:false, plan:false}, isoFront:false,
+  prices:{...DEFAULT_PRICES}, priceVer:PRICE_VER,
+  excl:{'Foundation':false,'Concrete pad':false,'Posts & beams':false,'Roof framing':false,'Roofing':false,'Hardware':false}
+};
+
+const SCHEMA = [
+  {id:'trailer', title:'Trailer', open:true, fields:[
+    {k:'L', label:'Length', unit:'ft', min:8, max:60, step:1},
+    {k:'W', label:'Width', unit:'ft', min:6, max:14, step:0.5},
+    {k:'boxH', label:'Box height', hint:'floor to roof', unit:'ft', min:6, max:12, step:0.25},
+    {k:'floorH', label:'Height off ground', hint:'ground to trailer floor', unit:'ft', min:0, max:8, step:0.25},
+    {k:'tongue', label:'Tongue (A-frame)', unit:'ft', min:2, max:12, step:0.5},
+    {k:'wheels', type:'check', label:'Wheels & axles', hint:'off = trailer set on blocks'},
+    {k:'axles', label:'Axles', unit:'', min:1, max:3, step:1, when:s=>s.wheels},
+    {k:'axlePos', label:'Axle center', hint:'% of length from rear', unit:'%', min:15, max:70, step:1, when:s=>s.wheels},
+    {k:'tireIn', label:'Tire diameter', unit:'in', min:20, max:36, step:1, when:s=>s.wheels},
+    {k:'doorW', label:'Rear double door width', unit:'ft', min:3, max:9, step:0.25},
+    {k:'doorH', label:'Rear door height', unit:'ft', min:5, max:8, step:0.25},
+    {k:'windows', label:'Windows per side', unit:'', min:0, max:8, step:1},
+  ]},
+  {id:'found', title:'Foundation (under trailer)', open:false, fields:[
+    {k:'piers', type:'check', label:'Sonotube piers under the frame', hint:'concrete-filled form tubes'},
+    {k:'pierCount', label:'Number of piers', hint:'minimum 4', unit:'', min:4, max:24, step:1, when:s=>s.piers},
+    {k:'pierDia', type:'select', num:true, label:'Tube diameter', options:[[8,'8 in.'],[12,'12 in.']], when:s=>s.piers},
+    {k:'pierDepth', label:'Depth below grade', unit:'ft', min:0.5, max:4, step:0.25, when:s=>s.piers},
+    {k:'pierRebar', type:'check', label:'2 pieces of #4 rebar per pier', when:s=>s.piers},
+  ]},
+  {id:'lean', title:'Lean-to', open:true, fields:[
+    {k:'lean', type:'check', label:'Add metal-roof lean-to'},
+    {k:'side', type:'select', label:'Side', hint:'as seen from the rear', options:[['right','Right'],['left','Left']]},
+    {k:'leanFull', type:'check', label:'Run full trailer length'},
+    {k:'leanL', label:'Lean-to length', unit:'ft', min:4, max:60, step:1, when:s=>!s.leanFull},
+    {k:'leanStart', label:'Start from rear', unit:'ft', min:0, max:56, step:1, when:s=>!s.leanFull},
+    {k:'padW', label:'Pad width', hint:'how far the lean-to extends out (sets pitch)', unit:'ft', min:4, max:24, step:0.5},
+    {k:'postClear', label:'Front post height', hint:'top of pad to bottom of beam', unit:'ft', min:5, max:14, step:0.25},
+    {k:'overhang', label:'Eave overhang', hint:'past the front posts', unit:'ft', min:0, max:3, step:0.25},
+    {k:'endOH', label:'End overhang', hint:'each end of the lean-to', unit:'ft', min:0, max:3, step:0.25},
+  ]},
+  {id:'framing', title:'Posts & framing', open:false, lean:true, fields:[
+    {k:'frontPosts', label:'Front 4x4 posts', hint:'equally spaced', unit:'', min:2, max:20, step:1},
+    {k:'rearPosts', label:'Rear 4x4 posts', hint:'along the trailer side', unit:'', min:2, max:20, step:1},
+    {k:'beam', type:'select', label:'Beam lumber', options:[['2x6','2x6'],['2x8','2x8'],['2x10','2x10'],['2x12','2x12']]},
+    {k:'beamPly', type:'select', num:true, label:'Beam plies', options:[[1,'Single'],[2,'Doubled'],[3,'Tripled']]},
+    {k:'rafter', type:'select', label:'Roof supports (rafters)', options:[['2x4','2x4'],['2x6','2x6'],['2x8','2x8'],['2x10','2x10']]},
+    {k:'rafterOC', label:'Rafter spacing', hint:'on center', unit:'ft', min:1, max:4, step:0.25},
+    {k:'purlins', type:'check', label:'2x4 purlins across rafters'},
+    {k:'purlinOC', label:'Purlin spacing', unit:'ft', min:1, max:3, step:0.25, when:s=>s.purlins},
+  ]},
+  {id:'roofing', title:'Metal roofing', open:false, lean:true, fields:[
+    {k:'panel', type:'select', label:'Panel length', options:[['auto','Auto (lowest cost)'],['8','3×8 only'],['10','3×10 only'],['12','3×12 only'],['14','3×14 only'],['16','3×16 only']]},
+    {k:'lapIn', label:'End lap', hint:'when panels overlap down the slope', unit:'in', min:2, max:12, step:1},
+    {k:'roofColor', type:'select', label:'Roof color', options:Object.entries(ROOF_COLORS).map(([k,v])=>[k,v[0]])},
+    {k:'showFraming', type:'check', label:'See-through roof (show framing)'},
+  ]},
+  {id:'equip', title:'Equipment on the pad', open:false, lean:true, fields:[
+    {k:'eqTractor', type:'check', label:'Kubota B2320 tractor', hint:'93.9 × 45.1 in., 83.9 in. to top of ROPS'},
+    {k:'eqLoader', type:'check', label:'— with LA304 front loader', hint:'48 in. bucket', when:s=>s.eqTractor},
+    {k:'eqBackhoe', type:'check', label:'— with BH65 backhoe', hint:'folded for transport', when:s=>s.eqTractor},
+    {k:'eqRopsDown', type:'check', label:'— ROPS folded down', when:s=>s.eqTractor},
+    {k:'eqJD', type:'check', label:'John Deere lawn tractor', hint:'generic, 48 in. deck'},
+    {k:'eqPush', type:'check', label:'Push mower', hint:'21 in. deck'},
+    {k:'eqCart', type:'check', label:'Garden tractor trailer', hint:'≈20 cu. ft.; set your own size below'},
+    {k:'cartL', label:'— trailer length', hint:'including tongue', unit:'in', min:36, max:180, step:1, when:s=>s.eqCart},
+    {k:'cartW', label:'— trailer width', hint:'outside of wheels', unit:'in', min:24, max:84, step:1, when:s=>s.eqCart},
+    {k:'cartH', label:'— trailer height', unit:'in', min:12, max:60, step:1, when:s=>s.eqCart},
+    {k:'eqDR', type:'check', label:'DR brush mower'},
+    {k:'eqDRType', type:'select', label:'— DR type', options:[['walk','Walk-behind Field & Brush'],['tow','Tow-behind 44 in.']], when:s=>s.eqDR},
+  ]},
+  {id:'concrete', title:'Concrete pad', open:false, lean:true, fields:[
+    {k:'padT', type:'select', num:true, label:'Form depth', options:[[4,'4 in'],[5,'5 in'],[6,'6 in'],[8,'8 in']]},
+    {k:'bag', type:'select', num:true, label:'Bag size', options:[[80,'80 lb (0.60 cu ft)'],[60,'60 lb (0.45 cu ft)']]},
+    {k:'waste', label:'Extra for waste', unit:'%', min:0, max:30, step:1},
+    {k:'forms', type:'check', label:'Include form boards & stakes'},
+  ]},
+];
+const FIELD = {}; SCHEMA.forEach(sec=>sec.fields.forEach(f=>FIELD[f.k]=f));
+
+const VIEWS = [
+  {id:'rear', title:'Rear view (parallel)', chip:'Rear'},
+  {id:'iso',  title:'45° view', chip:'45°'},
+  {id:'side', title:'Side view', chip:'Side'},
+  {id:'plan', title:'Top view', chip:'Top'},
+];
+
+/* =========================================================
+   Helpers
+   ========================================================= */
+const $ = (q,el=document)=>el.querySelector(q);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const V = {
+  add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],
+  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
+  mul:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+  norm:a=>{const l=Math.hypot(a[0],a[1],a[2]);return l?[a[0]/l,a[1]/l,a[2]/l]:[0,0,0];}
+};
+function fmtFt(v){
+  const neg=v<0; let inch=Math.round(Math.abs(v)*12);
+  const ft=Math.floor(inch/12); inch-=ft*12;
+  return (neg?'-':'')+(inch?`${ft}' ${inch}"`:`${ft}'`);
+}
+const money=v=>'$'+v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const r1=v=>Math.round(v*10)/10;
+function stockLen(len){ for(const s of STOCK) if(len<=s+1e-6) return s; return null; }
+function piecesFor(len, maxL=16){ // stock pieces to cover a run (butt joints)
+  const out=[]; let rem=len;
+  if(rem<=20+1e-6){ out.push(stockLen(rem)); return out; }
+  while(rem>maxL+1e-6){ out.push(maxL); rem-=maxL; }
+  if(rem>0.05) out.push(stockLen(Math.max(rem,1)));
+  return out;
+}
+function spread(a,b,n){ if(n<=1) return [(a+b)/2]; const o=[]; for(let i=0;i<n;i++) o.push(a+(b-a)*i/(n-1)); return o; }
+function shadeHex(hex,k){
+  const n=parseInt(hex.slice(1),16); let r=n>>16&255,g=n>>8&255,b=n&255;
+  const f=c=>Math.round(clamp(k>=1? c+(255-c)*(k-1) : c*k,0,255));
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* =========================================================
+   State: defaults <- localStorage <- URL hash
+   ========================================================= */
+const LS_KEY='trailer-leanto-v1';
+function deepCopy(o){return JSON.parse(JSON.stringify(o));}
+function mergeState(base,src){
+  const s=deepCopy(base);
+  if(!src||typeof src!=='object') return s;
+  for(const k of Object.keys(base)){
+    if(!(k in src)) continue;
+    if(k==='views'||k==='prices'||k==='excl'){ for(const kk of Object.keys(base[k])) if(kk in (src[k]||{})) s[k][kk]=src[k][kk]; }
+    else if(typeof base[k]===typeof src[k]) s[k]=src[k];
+  }
+  return s;
+}
+function loadState(){
+  let s=deepCopy(DEFAULTS);
+  try{ const ls=localStorage.getItem(LS_KEY); if(ls){ const j=JSON.parse(ls); s=mergeState(s,j); if(j.priceVer!==PRICE_VER){ s.prices={...DEFAULT_PRICES}; s.priceVer=PRICE_VER; } } }catch(e){}
+  try{
+    const h=location.hash.slice(1);
+    if(h.startsWith('s=')){ const j=JSON.parse(decodeURIComponent(escape(atob(h.slice(2).replace(/-/g,'+').replace(/_/g,'/'))))); s=mergeState(DEFAULTS,j); }
+  }catch(e){}
+  return s;
+}
+function diffState(s){
+  const d={};
+  for(const k of Object.keys(DEFAULTS)){
+    if(k==='views'||k==='prices'||k==='excl'){ const sub={}; for(const kk of Object.keys(DEFAULTS[k])) if(s[k][kk]!==DEFAULTS[k][kk]) sub[kk]=s[k][kk]; if(Object.keys(sub).length) d[k]=sub; }
+    else if(s[k]!==DEFAULTS[k]) d[k]=s[k];
+  }
+  return d;
+}
+function saveState(){
+  try{ localStorage.setItem(LS_KEY,JSON.stringify(S)); }catch(e){}
+  try{
+    const d=diffState(S);
+    const enc=Object.keys(d).length? '#s='+btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') : location.pathname+location.search;
+    history.replaceState(null,'',enc);
+  }catch(e){}
+}
+let S = loadState();
+
+/* =========================================================
+   Calculations
+   ========================================================= */
+function sanitize(s){
+  for(const f of Object.values(FIELD)){
+    if(f.type) continue;
+    let v=Number(s[f.k]); if(!isFinite(v)) v=DEFAULTS[f.k];
+    s[f.k]=clamp(v,f.min,f.max);
+  }
+  s.axles=Math.round(s.axles); s.pierCount=Math.max(4,Math.round(s.pierCount)); s.windows=Math.round(s.windows);
+  s.frontPosts=Math.round(s.frontPosts); s.rearPosts=Math.round(s.rearPosts);
+  if(s.leanFull){ s.leanStart=0; s.leanL=s.L; }
+  s.leanStart=clamp(s.leanStart,0,Math.max(0,s.L-4));
+  s.leanL=clamp(s.leanL,4,s.L-s.leanStart);
+  s.doorW=Math.min(s.doorW,s.W-1);
+  s.doorH=Math.min(s.doorH,s.boxH-0.5);
+}
+
+function compute(s){
+  const c={};
+  c.sgn = s.side==='right' ? -1 : 1;                 // lean-to on y<0 (right) or y>W (left)
+  c.Y = u => s.side==='right' ? -u : s.W+u;          // distance out from wall -> world y
+  c.roofZ = s.floorH + s.boxH;
+  c.leanX0 = s.leanStart; c.leanL = s.leanL;
+  c.padTft = s.padT/12;
+  const beam=LUMBER[s.beam], raf=LUMBER[s.rafter];
+  c.beamD=beam.d/12; c.beamW=beam.t*s.beamPly/12;
+  c.rafD=raf.d/12; c.rafT=raf.t/12;
+  c.purT = s.purlins? 1.5/12 : 0;
+  c.post = 3.5/12;
+  c.uPost = Math.max(1.5, s.padW - 0.5);            // front posts 6" in from pad edge
+  c.uRear = 0.5;                                     // rear posts 6" off the trailer wall
+  c.uEdge = c.uPost + s.overhang;
+  c.beamTopF = c.padTft + s.postClear + c.beamD;
+  c.zTopAtPost = c.beamTopF + c.rafD + c.purT;
+  c.slope = (c.roofZ - c.zTopAtPost)/c.uPost;        // rise per ft of run
+  c.pitch12 = c.slope*12;
+  c.angle = Math.atan(c.slope)*180/Math.PI;
+  c.zTop = u => c.roofZ - c.slope*u;                  // top of metal
+  c.rafBot = u => c.zTop(u) - c.purT - c.rafD;
+  c.beamTopR = c.rafBot(c.uRear);
+  c.rearPostLen = c.beamTopR - c.beamD - c.padTft;
+  c.eaveZ = c.zTop(c.uEdge);
+  c.slopeLen = Math.hypot(c.uEdge, c.slope*c.uEdge);
+  c.roofLen = c.leanL + 2*s.endOH;
+  c.roofX0 = c.leanX0 - s.endOH;
+  c.frontX = spread(c.leanX0 + c.post/2, c.leanX0 + c.leanL - c.post/2, s.frontPosts);
+  c.rearX  = spread(c.leanX0 + c.post/2, c.leanX0 + c.leanL - c.post/2, s.rearPosts);
+  c.frontSpan = (c.frontX[c.frontX.length-1]-c.frontX[0])/(s.frontPosts-1);
+  c.rearSpan  = (c.rearX[c.rearX.length-1]-c.rearX[0])/(s.rearPosts-1);
+  // rafters: start at one end, step by o.c., always one at the far end
+  const ra=c.leanX0 + c.rafT/2, rb=c.leanX0 + c.leanL - c.rafT/2;
+  c.rafX=[]; for(let x=ra; x<rb-0.4; x+=s.rafterOC) c.rafX.push(x); c.rafX.push(rb);
+  c.rafRun = c.uEdge - 0.05;
+  c.rafLen = Math.hypot(c.rafRun, c.slope*c.rafRun) + 0.25;
+  // purlin rows (spacing measured along the slope)
+  c.purlinU=[];
+  if(s.purlins){
+    const cos=Math.cos(Math.atan(c.slope)); const du=s.purlinOC*cos;
+    for(let u=c.uEdge-0.2; u>0.3; u-=du) c.purlinU.push(u);
+    c.purlinU.push(0.2);
+  }
+  // metal panels
+  c.columns = Math.ceil(c.roofLen/PANEL_W - 1e-6);
+  c.panelCombo = panelCombo(c.slopeLen, s.lapIn/12, s.panel, s.prices);
+  c.roofArea = c.roofLen*c.slopeLen;
+  // concrete
+  c.padArea = c.leanL*s.padW;
+  c.padVol = c.padArea*c.padTft;
+  c.padVolW = c.padVol*(1+s.waste/100);
+  c.bagYield = s.bag===80?0.60:0.45;
+  c.bags = Math.ceil(c.padVolW/c.bagYield - 1e-9);
+  c.equip = layoutEquip(s,c);
+  // piers under the frame rails
+  c.railZ0 = Math.max(0, s.floorH-0.67);
+  c.pierAbove = c.railZ0;                         // tube top meets the bottom of the frame
+  c.pierLen = s.pierDepth + c.pierAbove;
+  c.tubesPer = Math.max(1, Math.ceil(c.pierLen/4 - 1e-6));
+  c.pierVol = Math.PI*Math.pow(s.pierDia/24,2)*c.pierLen;
+  c.pierPos=[];
+  if(s.piers){
+    const nA=Math.ceil(s.pierCount/2), nB=s.pierCount-nA;
+    spread(1.5,s.L-1.5,nA).forEach(x=>c.pierPos.push([x,1.6]));
+    spread(1.5,s.L-1.5,nB).forEach(x=>c.pierPos.push([x,s.W-1.6]));
+  }
+  return c;
+}
+
+const PANEL_LENS=[16,14,12,10,8];
+function panelCombo(S, lap, pref, P={}){
+  const lens = pref==='auto'? PANEL_LENS : [Number(pref)];
+  const cost = l => (P['panel'+l]>0 ? P['panel'+l] : 5*l);   // fallback if a price is blank
+  let best=null;
+  const rec=(combo,minIdx)=>{
+    if(combo.length){
+      const cover=combo.reduce((a,b)=>a+b,0)-lap*(combo.length-1);
+      if(cover>=S-1e-6){
+        // cheapest wins; on a tie, fewer pieces, then less metal
+        const LAP=5;   // each lap ≈ $5 of sealant/stitch screws + labor, so one long panel wins near-ties
+        const tot=combo.reduce((a,b)=>a+cost(b),0)+LAP*(combo.length-1), len=combo.reduce((a,b)=>a+b,0);
+        if(!best||tot<best.tot-1e-6||(Math.abs(tot-best.tot)<1e-6&&(combo.length<best.combo.length||(combo.length===best.combo.length&&len<best.len)))) best={combo:[...combo],tot,len};
+        return;
+      }
+    }
+    if(combo.length>=6) return;
+    for(let i=minIdx;i<lens.length;i++){ combo.push(lens[i]); rec(combo,i); combo.pop(); }
+  };
+  rec([],0);
+  return best? best.combo : [16,16,16,16,16,16];
+}
+
+function beamBoards(xs, bx0, bx1){
+  const pts=[bx0, ...xs.slice(1,-1), bx1];
+  const out=[]; let i=0;
+  while(i<pts.length-1){
+    let j=i+1;
+    while(j+1<pts.length && pts[j+1]-pts[i] <= 16+1e-6) j++;
+    out.push(...piecesFor(pts[j]-pts[i]));
+    i=j;
+  }
+  return out;
+}
+
+function lumberPrice(P,size,len){ const pc=P['pc_'+size+'_'+len]; return (pc>0)? pc : (P['lf_'+size]||0)*len; }
+function materials(s,c){
+  const P=s.prices, items=[];
+  const add=(cat,name,qty,unitPrice,note)=>{ if(qty>0) items.push({cat,name,qty,up:unitPrice,total:qty*unitPrice,note}); };
+  const lumber=(cat,size,pieces,what)=>{
+    const by={}; pieces.forEach(l=>by[l]=(by[l]||0)+1);
+    Object.keys(by).map(Number).sort((a,b)=>b-a).forEach(l=>add(cat,`${size} × ${l}' — ${what}`,by[l],lumberPrice(P,size,l)));
+  };
+  if(s.piers){
+    const n=s.pierCount, vol=c.pierVol*n*(1+s.waste/100), bags=Math.ceil(vol/c.bagYield-1e-9);
+    add('Foundation',`Concrete form tube, ${s.pierDia} in. × 4 ft`,n*c.tubesPer,P['tube'+s.pierDia],
+        `${n} piers × ${c.tubesPer} tube${c.tubesPer>1?'s':''}; each pier ${fmtFt(c.pierLen)} long (${fmtFt(s.pierDepth)} below grade + ${fmtFt(c.pierAbove)} up to the frame)`);
+    add('Foundation',`Concrete mix, ${s.bag} lb bags (piers)`,bags,P['bag'+s.bag],`${r1(c.pierVol*n)} cu ft + ${s.waste}%`);
+    if(s.pierRebar) add('Foundation','#4 rebar, 4 ft',n*2*c.tubesPer,P.rebar4,'2 per pier');
+  }
+  if(!s.lean){ const sub=items.filter(i=>!(s.excl||{})[i.cat]).reduce((a,b)=>a+b.total,0), tax=sub*(P.taxPct||0)/100; return {items, sub, tax, total:sub+tax}; }
+
+  // Concrete
+  add('Concrete pad',`Concrete mix, ${s.bag} lb bags`,c.bags,P['bag'+s.bag],
+      `${r1(c.leanL)}' × ${r1(s.padW)}' × ${s.padT}" = ${r1(c.padVol)} cu ft (${(c.padVol/27).toFixed(2)} cu yd) + ${s.waste}%`);
+  if(s.forms){
+    const fb = s.padT<=4?'2x4': s.padT<=6?'2x6':'2x8';
+    const pcs=[...piecesFor(c.leanL),...piecesFor(c.leanL),...piecesFor(s.padW),...piecesFor(s.padW)];
+    lumber('Concrete pad',fb,pcs,'forms');
+    add('Concrete pad','Form stakes',Math.ceil(2*(c.leanL+s.padW)/3)+4,P.stake);
+  }
+  // Posts & beams
+  const fpl=stockLen(s.postClear), rpl=stockLen(Math.max(1,c.rearPostLen));
+  if(fpl) add('Posts & beams',`4x4 × ${fpl}' — front posts (cut to ${fmtFt(s.postClear)})`,s.frontPosts,lumberPrice(P,'4x4',fpl));
+  if(rpl) add('Posts & beams',`4x4 × ${rpl}' — rear posts (cut to ${fmtFt(c.rearPostLen)})`,s.rearPosts,lumberPrice(P,'4x4',rpl));
+  const ply=s.beamPly;
+  const fb=[], rb=[];
+  for(let i=0;i<ply;i++){ fb.push(...beamBoards(c.frontX,c.leanX0,c.leanX0+c.leanL)); rb.push(...beamBoards(c.rearX,c.leanX0,c.leanX0+c.leanL)); }
+  lumber('Posts & beams',s.beam,fb,`front beam (${['','single','doubled','tripled'][ply]})`);
+  lumber('Posts & beams',s.beam,rb,`rear beam (${['','single','doubled','tripled'][ply]})`);
+  // Roof framing
+  const rp=[]; c.rafX.forEach(()=>rp.push(...piecesFor(c.rafLen,20)));
+  lumber('Roof framing',s.rafter,rp,`rafters (${c.rafX.length} @ ${fmtFt(s.rafterOC)} o.c., cut ${fmtFt(c.rafLen)})`);
+  if(s.purlins){ const pp=[]; c.purlinU.forEach(()=>pp.push(...piecesFor(c.roofLen))); lumber('Roof framing','2x4',pp,`purlins (${c.purlinU.length} rows)`); }
+  // Roofing
+  const byLen={}; c.panelCombo.forEach(l=>byLen[l]=(byLen[l]||0)+c.columns);
+  Object.keys(byLen).map(Number).sort((a,b)=>b-a).forEach(l=>add('Roofing',`Metal panel 3' × ${l}'`,byLen[l],P['panel'+l],
+     `${c.columns} columns × ${c.panelCombo.length>1? c.panelCombo.join('+')+' (lapped '+s.lapIn+'")' : '1'} — run ${fmtFt(c.slopeLen)}`));
+  const flashN=Math.max(1,Math.ceil((c.roofLen-0.5)/9.5));
+  add('Roofing','Transition flashing, 10 ft',flashN,P.flash,'where the lean-to meets the trailer roof');
+  const rows = s.purlins? c.purlinU.length : Math.max(2,Math.ceil(c.slopeLen/2));
+  const screws = Math.ceil((c.columns*rows*5 + c.columns*(c.panelCombo.length-1)*5 + c.roofLen*2)*1.1);
+  add('Roofing','Roofing screws, bags of 250',Math.ceil(screws/250),P.screws,`≈${screws} screws`);
+  // Hardware
+  const np=s.frontPosts+s.rearPosts;
+  add('Hardware','Post bases',np,P.postBase);
+  add('Hardware','Wedge anchors (post bases to slab)',np,P.anchor);
+  add('Hardware','Post caps / beam brackets',np,P.postCap);
+  add('Hardware','Rafter ties',c.rafX.length*2,P.rafTie);
+  add('Hardware','Nails, lags & misc.',1,P.misc,'allowance');
+  const sub=items.filter(i=>!(s.excl||{})[i.cat]).reduce((a,b)=>a+b.total,0);
+  const tax=sub*(P.taxPct||0)/100;
+  return {items, sub, tax, total:sub+tax};
+}
+
+/* ---------- Equipment (dimensions in inches) ----------
+   Kubota B2320: 93.9 L (w/o 3-pt) × 45.1 W × 83.9 H (ROPS up), 61.5 wheelbase,
+   6-12 front / 9.5-16 rear tires (Kubota spec sheet). LA304 loader: 48 in. bucket.
+   Loader/backhoe add-on lengths and the other machines are typical approximate sizes. */
+function equipDefs(s){
+  const L=[];
+  if(s.eqTractor){
+    const ld=s.eqLoader, bh=s.eqBackhoe;
+    const W=Math.max(45.1, ld?48:0, bh?58:0);
+    const rops=s.eqRopsDown?58:83.9;
+    L.push({key:'tractor', name:'Kubota B2320'+(ld?' + loader':'')+(bh?' + backhoe':''), short:'B2320',
+      L:93.9+(ld?20:0)+(bh?50:0), W, H:Math.max(rops, bh?78:0), build:buildTractor});
+  }
+  if(s.eqJD)   L.push({key:'jd', name:'John Deere lawn tractor', short:'JD', L:70, W:58, H:43, build:buildJD});
+  if(s.eqCart) L.push({key:'cart', name:'Garden tractor trailer', short:'Trailer', L:s.cartL, W:s.cartW, H:s.cartH, build:buildCart});
+  if(s.eqDR){
+    if(s.eqDRType==='tow') L.push({key:'dr', name:'DR tow-behind brush mower', short:'DR', L:100, W:54, H:34, build:buildDRTow});
+    else L.push({key:'dr', name:'DR walk-behind brush mower', short:'DR', L:80, W:32, H:42, build:buildDRWalk});
+  }
+  if(s.eqPush) L.push({key:'push', name:'Push mower', short:'Push', L:58, W:22, H:40, build:buildPush});
+  return L;
+}
+function layoutEquip(s,c){
+  const defs=equipDefs(s); if(!defs.length||!s.lean||c.slope<=0) return [];
+  const gap=1, lg=0.5, uA=c.uRear+0.35, uB=c.uPost-0.35, xA=c.leanX0+0.5, xB=c.leanX0+c.leanL-0.5;
+  const items=defs.map(d=>({...d, Lf:d.L/12, Wf:d.W/12, Hf:d.H/12})).sort((a,b)=>b.Lf*b.Wf-a.Lf*a.Wf);
+  const lanes=[]; let used=0, over=0;
+  for(const it of items){
+    let lane=lanes.find(l=>it.Wf<=l.w+1e-6 && l.x+it.Lf<=xB+1e-6);
+    if(!lane && used+(lanes.length?lg:0)+it.Wf<=uB-uA+1e-6){
+      lane={u0:uA+used+(lanes.length?lg:0), w:it.Wf, x:xA}; used=lane.u0-uA+it.Wf; lanes.push(lane);
+    }
+    if(lane){ it.x0=lane.x; it.u0=lane.u0; it.fits=true; lane.x+=it.Lf+gap; }
+    else { it.fits=false; it.x0=c.leanX0+c.leanL+2+over; it.u0=uA; over+=it.Lf+gap; }
+    it.clear = c.rafBot(it.u0+it.Wf) - c.padTft - it.Hf;
+    it.entry = s.postClear - it.Hf;
+    it.opening = c.frontSpan - c.post;
+  }
+  return items;
+}
+function warnings(s,c){
+  const w=[];
+  if(!s.lean) return w;
+  if(c.slope<=0){ w.push(['bad','Front posts are too tall — the roof would slope toward the trailer. Lower the post height or widen the pad.']); return w; }
+  if(c.pitch12<1) w.push(['bad',`Pitch is only ${c.pitch12.toFixed(1)}/12 — too flat for metal panels. Shorten the front posts or narrow the pad.`]);
+  else if(c.pitch12<3) w.push(['',`Pitch ${c.pitch12.toFixed(1)}/12 is under the ~3/12 usually recommended for exposed-fastener metal panels. Shorter front posts or a narrower pad will steepen it.`]);
+  if(c.eaveZ < 6.5) w.push(['',`The eave edge is only ${fmtFt(c.eaveZ)} above ground — tight headroom.`]);
+  // Rule-of-thumb spans (light snow, #2 lumber)
+  const raf24={ '2x4':7, '2x6':10.5, '2x8':13.5, '2x10':17 }[s.rafter];
+  const rafMax=raf24*Math.sqrt(2/s.rafterOC);
+  const rafSpan=c.uPost-c.uRear;
+  if(rafSpan>rafMax) w.push(['',`Rafter span ${fmtFt(rafSpan)} is over the rough ${fmtFt(rafMax)} limit for ${s.rafter} @ ${fmtFt(s.rafterOC)} o.c. Consider larger rafters, closer spacing or a mid-span beam.`]);
+  const beamBase={ '2x6':6, '2x8':8, '2x10':10, '2x12':12 }[s.beam] * ({1:0.65,2:1,3:1.2}[s.beamPly]);
+  const trib=rafSpan/2+s.overhang;
+  const beamMax=beamBase*(trib>6? Math.sqrt(6/trib):1);
+  if(c.frontSpan>beamMax) w.push(['',`Front posts are ${fmtFt(c.frontSpan)} apart — more than the rough ${fmtFt(beamMax)} for a ${['','single','doubled','tripled'][s.beamPly]} ${s.beam} beam. Add posts or go up a size.`]);
+  if(c.rearSpan>beamMax*1.15) w.push(['',`Rear posts are ${fmtFt(c.rearSpan)} apart — consider adding rear posts.`]);
+  if(!s.purlins) w.push(['','Metal panels run down the slope, so they need purlins across the rafters to screw into.']);
+  if(c.rafLen>20) w.push(['','Rafters are longer than 20 ft stock and would need splicing.']);
+  if(s.postClear>20||c.rearPostLen>20) w.push(['','Posts are longer than 20 ft stock.']);
+  for(const it of (c.equip||[])){
+    if(!it.fits) w.push(['bad',`${it.name} (${fmtFt(it.Lf)} × ${fmtFt(it.Wf)}) doesn't fit on the pad with the other equipment — shown past the end.`]);
+    if(it.clear<0) w.push(['bad',`${it.name} is ${fmtFt(-it.clear)} taller than the roof framing where it's parked.`]);
+    else if(it.entry<0) w.push(['',`${it.name} is ${fmtFt(it.Hf)} tall — ${fmtFt(-it.entry)} more than the ${fmtFt(s.postClear)} under the front beam, so it can't drive in under the beam${it.key==='tractor'&&!s.eqRopsDown?' unless the ROPS is folded':''}. Enter from an open end or raise the posts.`]);
+    else if(it.entry<0.5) w.push(['',`${it.name} is ${(it.Hf*12).toFixed(1)}" tall and the front beam is ${(s.postClear*12).toFixed(0)}" off the pad — only ${(it.entry*12).toFixed(1)}" to spare driving in under it${it.key==='tractor'&&!s.eqRopsDown?'. Fold the ROPS or raise the front posts':''}.`]);
+    if(it.Wf>it.opening) w.push(['',`${it.name} is ${fmtFt(it.Wf)} wide but the gap between front posts is only ${fmtFt(it.opening)}.`]);
+  }
+  if(s.wheels && s.tireIn/12 > s.floorH-0.25) w.push(['','Tires are taller than the floor height allows.']);
+  return w;
+}
+
+/* =========================================================
+   3D model (units: feet). x = rear(0) → front(L), y = across (0..W), z = up.
+   ========================================================= */
+function newell(pts){let x=0,y=0,z=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];x+=(a[1]-b[1])*(a[2]+b[2]);y+=(a[2]-b[2])*(a[0]+b[0]);z+=(a[0]-b[0])*(a[1]+b[1]);}return V.norm([x,y,z]);}
+function centroid(pts){const c=[0,0,0];pts.forEach(p=>{c[0]+=p[0];c[1]+=p[1];c[2]+=p[2];});return V.mul(c,1/pts.length);}
+const HEX=[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+function solid(verts,faces,fill,o={}){
+  const C=centroid(verts);
+  return faces.map(f=>{
+    const pts=f.map(i=>verts[i]); let n=newell(pts);
+    if(V.dot(n,V.sub(centroid(pts),C))<0) n=V.mul(n,-1);
+    return {pts,n,fill:(o.top&&n[2]>0.7)?o.top:fill,stroke:o.stroke,sw:o.sw,op:o.op};
+  });
+}
+function box(x0,x1,y0,y1,z0,z1,fill,o){
+  [x0,x1]=[Math.min(x0,x1),Math.max(x0,x1)];[y0,y1]=[Math.min(y0,y1),Math.max(y0,y1)];[z0,z1]=[Math.min(z0,z1),Math.max(z0,z1)];
+  return solid([[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],HEX,fill,o);
+}
+function cylY(cx,cz,y0,y1,r,n,fill,o){
+  const v=[];
+  for(const y of [y0,y1]) for(let i=0;i<n;i++){const a=i/n*Math.PI*2;v.push([cx+r*Math.cos(a),y,cz+r*Math.sin(a)]);}
+  const f=[[...Array(n).keys()],[...Array(n).keys()].map(i=>i+n)];
+  for(let i=0;i<n;i++){const j=(i+1)%n;f.push([i,j,n+j,n+i]);}
+  return solid(v,f,fill,o);
+}
+function member(P,Q,hw,z0,z1,fill,o){ // horizontal member between two xy points
+  const d=V.norm([Q[0]-P[0],Q[1]-P[1],0]); const p=[-d[1]*hw,d[0]*hw,0];
+  const a=[P[0]+p[0],P[1]+p[1]],b=[Q[0]+p[0],Q[1]+p[1]],cc=[Q[0]-p[0],Q[1]-p[1]],e=[P[0]-p[0],P[1]-p[1]];
+  return solid([[...a,z0],[...b,z0],[...cc,z0],[...e,z0],[...a,z1],[...b,z1],[...cc,z1],[...e,z1]],HEX,fill,o);
+}
+const quad=(pts,n,fill,o={})=>({pts,n,fill,...o});
+const line=(pts,n,stroke,sw=0.8,o={})=>({kind:'line',pts,n,stroke,sw,...o});
+
+function equipKit(it,c,P,out){
+  const sol=(pts,col,o)=>out.push(...solid(pts,HEX,col,o||{}));
+  return {
+    box(a0,a1,b0,b1,z0,z1,col,o){ sol([[a0,b0,z0],[a1,b0,z0],[a1,b1,z0],[a0,b1,z0],[a0,b0,z1],[a1,b0,z1],[a1,b1,z1],[a0,b1,z1]].map(q=>P(...q)),col,o); },
+    arm(a1,z1,a2,z2,b0,b1,t,col){ const dx=a2-a1,dz=z2-z1,l=Math.hypot(dx,dz)||1,nx=-dz/l*t/2,nz=dx/l*t/2;
+      sol([[a1-nx,b0,z1-nz],[a2-nx,b0,z2-nz],[a2-nx,b1,z2-nz],[a1-nx,b1,z1-nz],[a1+nx,b0,z1+nz],[a2+nx,b0,z2+nz],[a2+nx,b1,z2+nz],[a1+nx,b1,z1+nz]].map(q=>P(...q)),col); },
+    wheel(a,b0,b1,r,col,hub){ const n=16,v=[];
+      for(const b of [b0,b1]) for(let i=0;i<n;i++){ const t=i/n*Math.PI*2; v.push(P(a+r*Math.cos(t),b,r+r*Math.sin(t))); }
+      const f=[[...Array(n).keys()],[...Array(n).keys()].map(i=>i+n)]; for(let i=0;i<n;i++){const j=(i+1)%n; f.push([i,j,n+j,n+i]);}
+      out.push(...solid(v,f,col,{stroke:'#111'}));
+      if(hub){ for(const b of [b0-0.3,b1+0.3]){ const ring=[]; for(let i=0;i<12;i++){const t=i/12*Math.PI*2; ring.push(P(a+r*0.55*Math.cos(t),b,r+r*0.55*Math.sin(t)));}
+        const n2=V.norm(V.sub(P(a,b,r),P(a,(b0+b1)/2,r))); out.push(quad(ring,n2,hub,{stroke:'#555'})); } }
+    }
+  };
+}
+function buildTractor(E,it){
+  const ld=S.eqLoader, bh=S.eqBackhoe, W=it.W, c=W/2, OR='#ee6a1f', BK='#232323', GR='#6b6e70';
+  const aR=bh?50:0, aRA=aR+16, aFA=aRA+61.5, aF=aR+93.9, rops=S.eqRopsDown?58:83.9;
+  E.wheel(aRA,c-22.5,c-13,16,BK,'#e9b23a'); E.wheel(aRA,c+13,c+22.5,16,BK,'#e9b23a');
+  E.wheel(aFA,c-17,c-11,10.5,BK,'#e9b23a'); E.wheel(aFA,c+11,c+17,10.5,BK,'#e9b23a');
+  E.box(aRA-8,aF-6,c-9,c+9,9,24,GR);
+  E.box(aFA-30,aF,c-11,c+11,20,44,OR,{top:'#f58a45'});
+  E.box(aF-1.5,aF,c-10,c+10,16,42,BK);
+  E.box(aRA-15,aRA+15,c-22.5,c-12.5,31,34,OR); E.box(aRA-15,aRA+15,c+12.5,c+22.5,31,34,OR);
+  E.box(aRA-12,aRA+22,c-12.5,c+12.5,24,28,GR);
+  E.box(aRA-6,aRA+8,c-9,c+9,34,38,BK); E.box(aRA-9,aRA-6,c-9,c+9,34,50,BK);
+  E.box(aRA+21,aRA+25,c-2,c+2,28,42,BK); E.box(aRA+17,aRA+25,c-7,c+7,42,43.5,BK);
+  E.box(aRA-13,aRA-10,c-21,c-18,30,rops,BK); E.box(aRA-13,aRA-10,c+18,c+21,30,rops,BK);
+  if(S.eqRopsDown) E.box(aRA-38,aRA-10,c-21,c+21,rops-2.5,rops,BK);
+  else E.box(aRA-13,aRA-10,c-21,c+21,rops-3,rops,BK);
+  if(ld){
+    E.box(aFA-16,aFA-9,c-15,c-12,18,46,OR); E.box(aFA-16,aFA-9,c+12,c+15,18,46,OR);
+    E.arm(aFA-12,44,aF+10,16,c-15,c-12,4,OR); E.arm(aFA-12,44,aF+10,16,c+12,c+15,4,OR);
+    E.box(aF+4,aF+20,c-24,c+24,2,20,OR,{top:'#f58a45'});
+  }
+  if(bh){
+    E.box(36,aRA-14,c-18,c+18,14,34,OR);
+    E.box(38,46,c-29,c-23,6,30,OR); E.box(38,46,c+23,c+29,6,30,OR);
+    E.box(36,48,c-29,c-23,3,6,BK); E.box(36,48,c+23,c+29,3,6,BK);
+    E.box(28,36,c-6,c+6,16,40,OR);
+    E.arm(32,34,26,78,c-4,c+4,7,OR);
+    E.arm(24,76,10,26,c-3.5,c+3.5,5,OR);
+    E.box(2,14,c-6,c+6,10,26,OR);
+  }
+}
+function buildJD(E,it){
+  const G='#367c2b', Y='#f2c200', BK='#222', cb=24;
+  E.box(18,54,cb-24,cb+24,2,8,G,{top:'#3f8f33'}); E.box(28,40,cb+24,58,3,8,BK);
+  E.wheel(14,cb-20,cb-11,10,BK,Y); E.wheel(14,cb+11,cb+20,10,BK,Y);
+  E.wheel(57,cb-16,cb-10,7.5,BK,Y); E.wheel(57,cb+10,cb+16,7.5,BK,Y);
+  E.box(6,52,cb-11,cb+11,9,18,G);
+  E.box(46,70,cb-12,cb+12,12,30,G,{top:'#3f8f33'}); E.box(69,70,cb-10,cb+10,14,28,BK);
+  E.box(2,30,cb-20,cb+20,20,23,G);
+  E.box(10,24,cb-9,cb+9,23,28,BK); E.box(7,10,cb-9,cb+9,23,43,BK);
+  E.box(38,42,cb-2,cb+2,22,36,BK); E.box(34,42,cb-7,cb+7,36,37.5,BK);
+}
+function buildPush(E,it){
+  const BK='#2a2a2a', RD='#b3261e', GY='#8b8f93';
+  E.box(34,58,0,22,3,12,RD,{top:'#c8372d'});
+  E.wheel(37,-0.5,2,4,BK); E.wheel(37,20,22.5,4,BK); E.wheel(55,-0.5,2,4,BK); E.wheel(55,20,22.5,4,BK);
+  E.box(40,52,6,16,12,22,GY);
+  E.box(18,34,4,18,8,22,GY);
+  E.arm(36,12,1,40,2,3.5,1.5,BK); E.arm(36,12,1,40,18.5,20,1.5,BK); E.box(0,2,2,20,38.5,40,BK);
+}
+function buildCart(E,it){
+  const BK='#2b2b2b', BIN='#3f4246', ST='#555', L=it.L, W=it.W, H=it.H;
+  const tongue=Math.min(30, L*0.3), bed=L-tongue, r=Math.min(10, H*0.33), tw=Math.min(6, W*0.12);
+  E.wheel(bed*0.5,0,tw,r,BK,'#999'); E.wheel(bed*0.5,W-tw,W,r,BK,'#999');
+  E.box(0,bed,tw+0.5,W-tw-0.5,Math.min(r+2,H-4),H,BIN,{top:'#55595e'});
+  E.box(bed-2,L,W/2-2,W/2+2,r+1,r+3,ST);
+}
+function buildDRWalk(E,it){
+  const RD='#b0222a', BK='#222';
+  E.box(44,80,3,29,3,14,RD,{top:'#c42f37'});
+  E.wheel(50,0,4,8,BK,'#ccc'); E.wheel(50,28,32,8,BK,'#ccc');
+  E.box(48,64,10,22,14,30,BK);
+  E.arm(50,20,1,42,6,7.5,1.5,BK); E.arm(50,20,1,42,24.5,26,1.5,BK); E.box(0,2,6,26,40.5,42,BK);
+}
+function buildDRTow(E,it){
+  const RD='#b0222a', BK='#222';
+  E.box(0,64,6,48,6,16,RD,{top:'#c42f37'});
+  E.wheel(12,0,6,8,BK,'#ccc'); E.wheel(12,48,54,8,BK,'#ccc');
+  E.box(20,40,16,36,16,34,BK);
+  E.box(62,100,25,29,12,14,'#555');
+}
+function buildModel(s,c){
+  const G={ground:[],pad:[],rails:[],wheelsR:[],wheelsL:[],box:[],deco:[],tongue:[],
+           rearPosts:[],rearBeam:[],equip:[],frontPosts:[],frontBeam:[],rafters:[],purlins:[],roof:[],roofDeco:[],flash:[]};
+  const L=s.L,W=s.W,fz=s.floorH,rz=c.roofZ;
+  const SIDING='#f1efe8', ROOFTOP='#dcdcd8', STEEL='#3a3d40', TIRE='#232323';
+  const LUMB='#c9a26b', TREATED='#a98e5f', CONC='#c8c5bd';
+
+  // ground
+  const ext=s.lean? s.padW+3 : 3;
+  const gy0= s.lean&&s.side==='right'? -ext : -3, gy1= s.lean&&s.side==='left'? W+ext : W+3;
+  G.ground.push(quad([[-3,gy0,0],[L+s.tongue+3,gy0,0],[L+s.tongue+3,gy1,0],[-3,gy1,0]],[0,0,1],'#e7ece2',{flat:true,stroke:'none',views:['iso','plan']}));
+  G.ground.push(line([[0,gy0,0],[0,gy1,0]],null,'#8a937f',1.4,{views:['rear']}));
+  G.ground.push(line([[-3,0,0],[L+s.tongue+3,0,0]],null,'#8a937f',1.4,{views:['side']}));
+
+  // frame rails (shallower if the trailer sits low)
+  const railZ0=Math.max(0,fz-0.67), railY=[1.6,W-1.6], hasFrame=fz-railZ0>0.1;
+  if(hasFrame) railY.forEach(y=>G.rails.push(...box(0.3,L-0.3,y-0.17,y+0.17,railZ0,fz,STEEL)));
+  if(s.wheels){
+    const R=s.tireIn/24, tw=0.72, spacing=Math.max(R*2+0.5,3);
+    const xc=L*s.axlePos/100;
+    for(let i=0;i<s.axles;i++){
+      const x=xc+(i-(s.axles-1)/2)*spacing;
+      G.rails.push(...box(x-0.12,x+0.12,0.4,W-0.4,R-0.12,R+0.12,STEEL));
+      [[0.3,0.3+tw,'wheelsR',0.3-0.02],[W-0.3-tw,W-0.3,'wheelsL',W-0.3+0.02]].forEach(([y0,y1,g,yo])=>{
+        G[g].push(...cylY(x,R,y0,y1,R,18,TIRE,{stroke:'#111'}));
+        const outward = g==='wheelsR'? -1 : 1;
+        const ring=[],hub=[];
+        for(let k=0;k<14;k++){const a=k/14*Math.PI*2;ring.push([x+0.58*R*Math.cos(a),yo,R+0.58*R*Math.sin(a)]);hub.push([x+0.2*R*Math.cos(a),yo+outward*0.01,R+0.2*R*Math.sin(a)]);}
+        G[g].push(quad(ring,[0,outward,0],'#a7adb2',{stroke:'#555'}),quad(hub,[0,outward,0],'#6d7378',{stroke:'#444'}));
+      });
+    }
+  } else if(railZ0>0.05 && !s.piers){
+    // no wheels: stacked 8x8x16 concrete blocks under each frame rail
+    const n=Math.max(3,Math.ceil((L-2)/7)+1), course=8/12;
+    spread(1,L-1,n).forEach(x=>railY.forEach(y=>{
+      let z=0, k=0;
+      while(z<railZ0-0.02){
+        const h=Math.min(course,railZ0-z), cap=h<course-0.01;
+        G.rails.push(...(k%2? box(x-0.67,x+0.67,y-0.33,y+0.33,z,z+h,cap?'#8c7a5b':'#a9a6a0')
+                            : box(x-0.33,x+0.33,y-0.67,y+0.67,z,z+h,cap?'#8c7a5b':'#a9a6a0')));
+        z+=h; k++;
+      }
+    }));
+  }
+  // sonotube piers (only the part above grade is visible)
+  if(s.piers && c.pierAbove>0.02){
+    const r=s.pierDia/24, n=18;
+    c.pierPos.forEach(([x,y])=>{
+      const v=[]; for(const z of [0,c.pierAbove]) for(let i=0;i<n;i++){const t=i/n*Math.PI*2; v.push([x+r*Math.cos(t),y+r*Math.sin(t),z]);}
+      const f=[[...Array(n).keys()],[...Array(n).keys()].map(i=>i+n)]; for(let i=0;i<n;i++){const j=(i+1)%n; f.push([i,j,n+j,n+i]);}
+      G.rails.push(...solid(v,f,'#b9b6ae',{top:'#cfccc4',stroke:'#8d8a82'}));
+    });
+  }
+  // tongue (A-frame) + coupler + jack
+  const tip=[L+s.tongue, W/2];
+  if(hasFrame){
+    G.tongue.push(...member([L-0.6,railY[0]],tip,0.17,railZ0,fz-0.1,STEEL));
+    G.tongue.push(...member([L-0.6,railY[1]],tip,0.17,railZ0,fz-0.1,STEEL));
+    G.tongue.push(...box(L+s.tongue-0.3,L+s.tongue+0.7,W/2-0.22,W/2+0.22,railZ0+0.05,fz-0.05,'#2b2e31'));
+    if(fz>1.2){
+      const jx=L+s.tongue*0.55, jy=W/2;
+      G.tongue.push(...box(jx-0.15,jx+0.15,jy-0.15,jy+0.15,0.35,fz+0.6,'#55595d'));
+      G.tongue.push(...box(jx-0.35,jx+0.35,jy-0.35,jy+0.35,0,0.08,'#55595d'));
+      G.tongue.push(...box(jx-0.1,jx+0.1,jy-0.1,jy+0.1,0.08,0.35,'#888'));
+    }
+  }
+
+  // trailer box
+  G.box.push(...box(0,L,0,W,fz,rz,SIDING,{top:ROOFTOP,stroke:'#8d8a80'}));
+  // siding seams + trim
+  const seam='#d2cec4';
+  for(let x=2;x<L-0.5;x+=2){
+    G.deco.push(line([[x,-0.01,fz+0.25],[x,-0.01,rz-0.2]],[0,-1,0],seam,0.7));
+    G.deco.push(line([[x,W+0.01,fz+0.25],[x,W+0.01,rz-0.2]],[0,1,0],seam,0.7));
+  }
+  [[0,-0.01,[0,-1,0]],[0,W+0.01,[0,1,0]]].forEach(([_,y,n])=>{
+    G.deco.push(line([[0,y,fz+0.25],[L,y,fz+0.25]],n,'#9d998f',1));
+    G.deco.push(line([[0,y,rz-0.2],[L,y,rz-0.2]],n,'#9d998f',1));
+  });
+  G.deco.push(line([[-0.01,0,fz+0.25],[-0.01,W,fz+0.25]],[-1,0,0],'#9d998f',1));
+  G.deco.push(line([[-0.01,0,rz-0.2],[-0.01,W,rz-0.2]],[-1,0,0],'#9d998f',1));
+  G.deco.push(line([[L+0.01,0,fz+0.25],[L+0.01,W,fz+0.25]],[1,0,0],'#9d998f',1));
+  G.deco.push(line([[L+0.01,0,rz-0.2],[L+0.01,W,rz-0.2]],[1,0,0],'#9d998f',1));
+  // windows
+  const ww=3, wh=2.5, wz=fz+3.2;
+  for(let i=0;i<s.windows;i++){
+    const x=L*(i+1)/(s.windows+1);
+    [[-0.02,[0,-1,0]],[W+0.02,[0,1,0]]].forEach(([y,n])=>{
+      G.deco.push(quad([[x-ww/2,y,wz],[x+ww/2,y,wz],[x+ww/2,y,wz+wh],[x-ww/2,y,wz+wh]],n,'#6f7478',{flat:true}));
+      const yy=y+n[1]*0.01;
+      G.deco.push(quad([[x-ww/2+0.15,yy,wz+0.15],[x+ww/2-0.15,yy,wz+0.15],[x+ww/2-0.15,yy,wz+wh-0.15],[x-ww/2+0.15,yy,wz+wh-0.15]],n,'#9dbfd3',{flat:true,stroke:'#5f6a72'}));
+      G.deco.push(line([[x,yy,wz+0.15],[x,yy,wz+wh-0.15]],n,'#5f6a72',1));
+    });
+  }
+  // rear red double swing doors
+  const dx=-0.02, dz0=fz+0.3, dz1=dz0+s.doorH, dy0=W/2-s.doorW/2, dy1=W/2+s.doorW/2, gap=0.04, N=[-1,0,0];
+  G.deco.push(quad([[dx,dy0-0.12,dz0-0.05],[dx,dy1+0.12,dz0-0.05],[dx,dy1+0.12,dz1+0.12],[dx,dy0-0.12,dz1+0.12]],N,'#5e5e5e',{flat:true}));
+  const dx2=dx-0.01;
+  [[dy0,W/2-gap],[W/2+gap,dy1]].forEach(([a,b],i)=>{
+    G.deco.push(quad([[dx2,a,dz0],[dx2,b,dz0],[dx2,b,dz1],[dx2,a,dz1]],N,'#c62828',{flat:true,stroke:'#7a1414',sw:1}));
+    const dx3=dx2-0.01;
+    // lock rod
+    const rx = i===0? a+(b-a)*0.72 : a+(b-a)*0.28;
+    G.deco.push(line([[dx3,rx,dz0+0.1],[dx3,rx,dz1-0.1]],N,'#8a1a1a',1.6));
+    // handle
+    const hx = i===0? b-0.35 : a+0.35;
+    G.deco.push(quad([[dx3,hx-0.06,dz0+2.9],[dx3,hx+0.06,dz0+2.9],[dx3,hx+0.06,dz0+3.7],[dx3,hx-0.06,dz0+3.7]],N,'#2b2b2b',{flat:true}));
+    // hinges
+    const hy = i===0? a : b-0.25;
+    [0.6,s.doorH/2,s.doorH-0.9].forEach(h=>G.deco.push(quad([[dx3,hy,dz0+h],[dx3,hy+0.25,dz0+h],[dx3,hy+0.25,dz0+h+0.25],[dx3,hy,dz0+h+0.25]],N,'#333',{flat:true})));
+    // panel inset
+    G.deco.push(quad([[dx3,a+0.25,dz0+0.4],[dx3,b-0.25,dz0+0.4],[dx3,b-0.25,dz0+2.4],[dx3,a+0.25,dz0+2.4]],N,'none',{flat:true,stroke:'#9e1d1d',sw:0.8}));
+  });
+
+  // ------- lean-to -------
+  if(s.lean && c.slope>0){
+    const Y=c.Y, x0=c.leanX0, x1=c.leanX0+c.leanL, pT=c.padTft, hp=c.post/2;
+    G.pad.push(...box(x0,x1,Y(0),Y(s.padW),0,pT,CONC,{top:'#d4d1ca',stroke:'#9a968c'}));
+    // rear posts + beam
+    c.rearX.forEach(x=>{
+      G.rearPosts.push(...box(x-0.22,x+0.22,Y(c.uRear-0.22),Y(c.uRear+0.22),pT,pT+0.06,STEEL));
+      G.rearPosts.push(...box(x-hp,x+hp,Y(c.uRear-hp),Y(c.uRear+hp),pT+0.06,c.beamTopR-c.beamD,TREATED,{stroke:'#6d5a3a'}));
+    });
+    G.rearBeam.push(...box(x0,x1,Y(c.uRear-c.beamW/2),Y(c.uRear+c.beamW/2),c.beamTopR-c.beamD,c.beamTopR,LUMB,{stroke:'#7c6038'}));
+    // front posts + beam
+    const fTop=pT+s.postClear;
+    c.frontX.forEach(x=>{
+      G.frontPosts.push(...box(x-0.22,x+0.22,Y(c.uPost-0.22),Y(c.uPost+0.22),pT,pT+0.06,STEEL));
+      G.frontPosts.push(...box(x-hp,x+hp,Y(c.uPost-hp),Y(c.uPost+hp),pT+0.06,fTop,TREATED,{stroke:'#6d5a3a'}));
+    });
+    G.frontBeam.push(...box(x0,x1,Y(c.uPost-c.beamW/2),Y(c.uPost+c.beamW/2),fTop,fTop+c.beamD,LUMB,{stroke:'#7c6038'}));
+    // rafters
+    const ua=0.05, ub=c.uEdge;
+    c.rafX.forEach(x=>{
+      const t=c.rafT/2, top=u=>c.zTop(u)-c.purT;
+      G.rafters.push(...solid([
+        [x-t,Y(ua),top(ua)-c.rafD],[x+t,Y(ua),top(ua)-c.rafD],[x+t,Y(ub),top(ub)-c.rafD],[x-t,Y(ub),top(ub)-c.rafD],
+        [x-t,Y(ua),top(ua)],[x+t,Y(ua),top(ua)],[x+t,Y(ub),top(ub)],[x-t,Y(ub),top(ub)]],HEX,LUMB,{stroke:'#7c6038'}));
+    });
+    // purlins
+    const rx0=c.roofX0, rx1=c.roofX0+c.roofLen;
+    c.purlinU.forEach(u=>{
+      const a=Math.max(0.02,u-0.146), b=u+0.146;
+      G.purlins.push(...solid([
+        [rx0,Y(a),c.zTop(a)-c.purT],[rx1,Y(a),c.zTop(a)-c.purT],[rx1,Y(b),c.zTop(b)-c.purT],[rx0,Y(b),c.zTop(b)-c.purT],
+        [rx0,Y(a),c.zTop(a)],[rx1,Y(a),c.zTop(a)],[rx1,Y(b),c.zTop(b)],[rx0,Y(b),c.zTop(b)]],HEX,'#d8b47c',{stroke:'#7c6038'}));
+    });
+    // roof panels
+    const RC=ROOF_COLORS[s.roofColor][1], op=s.showFraming?0.35:1, th=0.06;
+    const nTop=V.norm([0,c.sgn*c.slope,1]);
+    for(let i=0;i<c.columns;i++){
+      const a=rx0+i*PANEL_W, b=Math.min(rx1,a+PANEL_W);
+      G.roof.push(...solid([
+        [a,Y(0),c.zTop(0)-th],[b,Y(0),c.zTop(0)-th],[b,Y(ub),c.zTop(ub)-th],[a,Y(ub),c.zTop(ub)-th],
+        [a,Y(0),c.zTop(0)],[b,Y(0),c.zTop(0)],[b,Y(ub),c.zTop(ub)],[a,Y(ub),c.zTop(ub)]],HEX,RC,{stroke:shadeHex(RC,0.7),op}));
+      const lift=0.01;
+      for(let k=1;k<4;k++){const x=a+k*0.75; if(x<b-0.05) G.roofDeco.push(line([[x,Y(0.05),c.zTop(0.05)+lift],[x,Y(ub),c.zTop(ub)+lift]],nTop,shadeHex(RC,0.78),0.9,{op}));}
+      // lap seams
+      if(c.panelCombo.length>1){
+        let sl=0; const cosA=Math.cos(Math.atan(c.slope));
+        for(let k=0;k<c.panelCombo.length-1;k++){ sl+=c.panelCombo[k]-s.lapIn/12; const u=Math.min(ub,sl*cosA);
+          G.roofDeco.push(line([[a,Y(u),c.zTop(u)+lift],[b,Y(u),c.zTop(u)+lift]],nTop,shadeHex(RC,0.6),1.1,{op})); }
+      }
+    }
+    // flashing (trailer roof → lean-to roof)
+    const FC=shadeHex(RC,0.85);
+    G.flash.push(...solid([
+      [rx0,Y(-0.6),rz+0.005],[rx1,Y(-0.6),rz+0.005],[rx1,Y(0),rz+0.005],[rx0,Y(0),rz+0.005],
+      [rx0,Y(-0.6),rz+0.04],[rx1,Y(-0.6),rz+0.04],[rx1,Y(0),rz+0.04],[rx0,Y(0),rz+0.04]],HEX,FC,{stroke:shadeHex(RC,0.55)}));
+    G.flash.push(...solid([
+      [rx0,Y(0),c.zTop(0)+0.005],[rx1,Y(0),c.zTop(0)+0.005],[rx1,Y(0.7),c.zTop(0.7)+0.02],[rx0,Y(0.7),c.zTop(0.7)+0.02],
+      [rx0,Y(0),c.zTop(0)+0.04],[rx1,Y(0),c.zTop(0)+0.04],[rx1,Y(0.7),c.zTop(0.7)+0.055],[rx0,Y(0.7),c.zTop(0.7)+0.055]],HEX,FC,{stroke:shadeHex(RC,0.55)}));
+  }
+
+  // ------- dimensions & labels -------
+  const D=[], T=[];
+  const yFar = s.side==='right'? W : 0, farDir = s.side==='right'? 1 : -1;
+  const dim=(a,b,off,text,views)=>D.push({a,b,off,text,views});
+  dim([0,0,rz],[0,W,rz],[0,0,1.3],`${fmtFt(W)} wide`,['rear']);
+  dim([0,yFar,0],[0,yFar,rz],[0,farDir*1.5,0],`${fmtFt(rz)} to roof`,['rear']);
+  dim([0,yFar,0],[0,yFar,fz],[0,farDir*0.6,0],`${fmtFt(fz)}`,['rear']);
+  dim([0,W,rz],[L,W,rz],[0,0,1.3],`${fmtFt(L)} long`,['side']);
+  dim([L,W,0],[L+s.tongue,W,0],[0,0,-1.1],`${fmtFt(s.tongue)} tongue`,['side']);
+  dim([0,yFar,rz],[L,yFar,rz],[0,farDir*1.6,0],`${fmtFt(L)}`,['plan','iso']);
+  dim([0,0,rz],[0,W,rz],[-1.6,0,0],`${fmtFt(W)}`,['plan','iso']);
+  dim([L,W/2,0],[L+s.tongue,W/2,0],[0,farDir*1.4,0],`${fmtFt(s.tongue)}`,['plan']);
+  if(s.lean && c.slope>0){
+    const Y=c.Y, x0=c.leanX0, x1=x0+c.leanL, out=-c.sgn*-1; // outward y direction
+    const oy=c.sgn; // y increases outward when left (sgn=1), decreases when right (sgn=-1)
+    dim([0,Y(0),0],[0,Y(s.padW),0],[0,0,-1.3],`${fmtFt(s.padW)} pad`,['rear']);
+    dim([0,Y(c.uEdge),c.padTft],[0,Y(c.uEdge),c.padTft+s.postClear],[0,oy*1.4,0],`${fmtFt(s.postClear)} post`,['rear']);
+    dim([x0,Y(s.padW),0],[x1,Y(s.padW),0],[0,oy*1.5,0],`${fmtFt(c.leanL)} × ${fmtFt(s.padW)} pad`,['plan']);
+    dim([x1,Y(0),0],[x1,Y(s.padW),0],[1.5,0,0],`${fmtFt(s.padW)}`,['plan']);
+    dim([x0,Y(0),0],[x0,Y(s.padW),0],[-1.5,0,0],`${fmtFt(s.padW)} pad`,['iso']);
+    if(s.frontPosts>1) dim([c.frontX[0],Y(c.uPost),0],[c.frontX[1],Y(c.uPost),0],[0,0,-1.3],`${fmtFt(c.frontSpan)} o.c.`,['side']);
+    if(!s.leanFull) dim([x0,Y(c.uPost),0],[x1,Y(c.uPost),0],[0,0,-2.6],`${fmtFt(c.leanL)} lean-to`,['side']);
+    const um=c.uEdge*0.55;
+    T.push({p:[0,Y(um),c.zTop(um)+0.9],text:`${c.pitch12.toFixed(1)}/12 pitch`,views:['rear']});
+    T.push({p:[(x0+x1)/2,Y(c.uEdge*0.5),c.zTop(c.uEdge*0.5)+0.3],text:`${c.pitch12.toFixed(1)}/12`,views:['iso','plan']});
+  }
+  for(const it of (c.equip||[])){
+    const n0=G.equip.length;
+    const E=equipKit(it, c, (a,b,z)=>[it.x0+a/12, c.Y(it.u0+b/12), c.padTft+z/12], G.equip);
+    it.build(E, it);
+    const oid=c.equip.indexOf(it); for(let i=n0;i<G.equip.length;i++) G.equip[i].obj=oid;
+    T.push({p:[it.x0+it.Lf/2, c.Y(it.u0+it.Wf/2), c.padTft+it.Hf+0.6], text:it.short, views:['plan'], small:true});
+  }
+  const groups = Object.entries(G).map(([name,items])=>({name,items}));
+  return {groups, dims:D, texts:T, hasEquip:(c.equip||[]).length>0};
+}
+
+/* =========================================================
+   Rendering (SVG, parallel projection)
+   ========================================================= */
+const LIGHT=V.norm([-0.45,-0.55,0.8]);
+function camera(id){
+  let f, up=[0,0,1];
+  const sideSign = S.side==='right'? -1 : 1;   // which y side the lean-to is on
+  if(id==='rear') f=[1,0,0];
+  else if(id==='side') f=[0,-sideSign,0];
+  else if(id==='plan'){ f=[0,0,-1]; up= S.side==='right'? [0,1,0] : [0,-1,0]; }
+  else { const el=(id==='bp'?35.264:30)*Math.PI/180, cx=(S.isoFront&&id!=='bp')?1:-1; f=V.mul([cx*Math.cos(el)*Math.SQRT1_2, sideSign*Math.cos(el)*Math.SQRT1_2, Math.sin(el)],-1); }
+  f=V.norm(f);
+  const r=V.norm(V.cross(f,up)); const v=V.cross(r,f);
+  return {f,r,v};
+}
+
+function renderSVG(id, model, pxW, pxH, opts={}){
+  const cam=camera(id); const bp=!!opts.bp; const vid=id==='bp'?'iso':id;
+  const BPF='#1a4f8a', BPS='#eaf2ff', BPL='rgba(234,242,255,.55)';
+  const P=p=>[V.dot(p,cam.r), -V.dot(p,cam.v)];
+  const depth=it=>it.pts.reduce((a,p)=>a+V.dot(p,cam.f),0)/it.pts.length;
+  const g=Object.fromEntries(model.groups.map(x=>[x.name,x.items]));
+  const camOnRight = cam.f[1]>1e-6;   // looking toward +y → right-side wheels are near
+  const nearW = camOnRight? 'wheelsR':'wheelsL', farW = camOnRight? 'wheelsL':'wheelsR';
+  const tongueFirst = !(cam.f[0] < -1e-6);
+  const order=['ground','pad', farW, 'rails', nearW, ...(tongueFirst?['tongue']:[]), 'box','deco', ...(tongueFirst?[]:['tongue']),
+               'rearPosts','rearBeam','equip','frontPosts','frontBeam','rafters','purlins','roof','roofDeco','flash'];
+  const out=[]; let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  const grow=(x,y)=>{if(x<minX)minX=x;if(y<minY)minY=y;if(x>maxX)maxX=x;if(y>maxY)maxY=y;};
+  for(const name of order){
+    if(bp&&name==='ground') continue;
+    let items=(g[name]||[]).filter(it=>!it.views||it.views.includes(vid));
+    items=items.filter(it=>!it.n || V.dot(it.n,cam.f) < -1e-6);
+    if(name==='equip'){ // draw machine by machine, farthest first
+      const od={}; items.forEach(it=>{const d=depth(it); (od[it.obj]=od[it.obj]||[]).push(d);});
+      const om={}; for(const k in od) om[k]=od[k].reduce((a,b)=>a+b,0)/od[k].length;
+      items=items.map(it=>({it,d:depth(it),o:om[it.obj]})).sort((a,b)=>(b.o-a.o)||(b.d-a.d)).map(o=>o.it);
+    } else items=items.map(it=>({it,d:depth(it)})).sort((a,b)=>b.d-a.d).map(o=>o.it);
+    for(const it of items){
+      const pts=it.pts.map(P);
+      if(name!=='ground') pts.forEach(p=>grow(p[0],p[1]));
+      const ps=pts.map(p=>p[0].toFixed(3)+','+p[1].toFixed(3)).join(' ');
+      let opv=it.op; if(id==='plan'&&model.hasEquip&&['roof','roofDeco','purlins','rafters','flash'].includes(name)) opv=Math.min(opv??1,0.3);
+      const op=opv!=null&&opv<1? ` opacity="${opv}"`:'';
+      if(it.kind==='line'){ out.push(`<polyline points="${ps}" fill="none" stroke="${bp?BPL:it.stroke}" stroke-width="${it.sw}" vector-effect="non-scaling-stroke" stroke-linecap="round"${op}/>`); continue; }
+      let fill=it.fill;
+      if(fill!=='none' && !it.flat && fill[0]==='#'){ const k=0.68+0.36*Math.max(0,V.dot(it.n,LIGHT)); fill=shadeHex(it.fill,k); }
+      else if(fill!=='none' && it.flat && fill[0]==='#'){ fill=it.fill; }
+      let stroke=it.stroke||(it.fill[0]==='#'?shadeHex(it.fill,0.62):'#555'), sw=it.sw||0.6;
+      if(bp){ if(fill!=='none'){ const k=0.82+0.3*Math.max(0,V.dot(it.n||[0,0,1],LIGHT)); fill=shadeHex(BPF,k); } stroke=BPS; sw=Math.max(0.8,sw); }
+      out.push(`<polygon points="${ps}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke" stroke-linejoin="round"${op}/>`);
+    }
+  }
+  if(minX>maxX){minX=0;maxX=10;minY=0;maxY=10;}
+  // font size so text ≈ 11px on screen
+  let gw=maxX-minX, gh=maxY-minY;
+  const pad0=3.2;
+  const scale=Math.min(pxW/(gw+pad0*2), pxH/(gh+pad0*2));
+  const fs=11.5/scale;
+  // dimensions
+  const dimOut=[];
+  for(const d of model.dims){
+    if(!d.views.includes(vid)) continue;
+    const a=P(d.a), b=P(d.b);
+    const L2=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L2<0.3) continue;
+    let o=V.sub(P(V.add(d.a,d.off)),a); o=[o[0],o[1]];
+    if(Math.hypot(o[0],o[1])<0.2){ const ux=(b[0]-a[0])/L2, uy=(b[1]-a[1])/L2; const m=Math.hypot(...d.off); o=[uy*m,-ux*m]; }
+    const A=[a[0]+o[0],a[1]+o[1]], B=[b[0]+o[0],b[1]+o[1]];
+    const on=Math.hypot(o[0],o[1]), ox=o[0]/on, oy=o[1]/on, ext=0.35;
+    const col=bp?'#cfe0ff':'#4a5560';
+    dimOut.push(`<line x1="${(a[0]+ox*0.2).toFixed(3)}" y1="${(a[1]+oy*0.2).toFixed(3)}" x2="${(A[0]+ox*ext).toFixed(3)}" y2="${(A[1]+oy*ext).toFixed(3)}" stroke="${col}" stroke-width="0.7" vector-effect="non-scaling-stroke"/>`);
+    dimOut.push(`<line x1="${(b[0]+ox*0.2).toFixed(3)}" y1="${(b[1]+oy*0.2).toFixed(3)}" x2="${(B[0]+ox*ext).toFixed(3)}" y2="${(B[1]+oy*ext).toFixed(3)}" stroke="${col}" stroke-width="0.7" vector-effect="non-scaling-stroke"/>`);
+    dimOut.push(`<line x1="${A[0].toFixed(3)}" y1="${A[1].toFixed(3)}" x2="${B[0].toFixed(3)}" y2="${B[1].toFixed(3)}" stroke="${col}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
+    const ux=(B[0]-A[0])/L2, uy=(B[1]-A[1])/L2, tk=fs*0.45;
+    [A,B].forEach(p=>dimOut.push(`<line x1="${(p[0]-(ux+ -uy)*tk*0.7).toFixed(3)}" y1="${(p[1]-(uy+ux)*tk*0.7).toFixed(3)}" x2="${(p[0]+(ux+ -uy)*tk*0.7).toFixed(3)}" y2="${(p[1]+(uy+ux)*tk*0.7).toFixed(3)}" stroke="${col}" stroke-width="1.3" vector-effect="non-scaling-stroke"/>`));
+    let ang=Math.atan2(B[1]-A[1],B[0]-A[0])*180/Math.PI; if(ang>90)ang-=180; if(ang<-90)ang+=180;
+    const mx=(A[0]+B[0])/2+ox*fs*0.75, my=(A[1]+B[1])/2+oy*fs*0.75;
+    dimOut.push(`<text x="${mx.toFixed(3)}" y="${my.toFixed(3)}" font-size="${fs.toFixed(3)}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${ang.toFixed(2)} ${mx.toFixed(3)} ${my.toFixed(3)})" class="dt">${esc(d.text)}</text>`);
+    [A,B].forEach(p=>grow(p[0]+ox*ext,p[1]+oy*ext));
+    const tw=d.text.length*fs*0.32; grow(mx-tw,my-fs); grow(mx+tw,my+fs);
+  }
+  for(const t of model.texts){
+    if(!t.views.includes(vid)) continue;
+    if(model.hasEquip && vid==='plan' && !t.small) continue;
+    const p=P(t.p); const tw=t.text.length*fs*0.32;
+    dimOut.push(`<text x="${p[0].toFixed(3)}" y="${p[1].toFixed(3)}" font-size="${(fs*(t.small?0.9:1.05)).toFixed(3)}" text-anchor="middle" dominant-baseline="middle" class="dt${t.small?'':' lbl'}">${esc(t.text)}</text>`);
+    grow(p[0]-tw,p[1]-fs); grow(p[0]+tw,p[1]+fs);
+  }
+  const m=fs*1.2;
+  const vb=[minX-m,minY-m,(maxX-minX)+2*m,(maxY-minY)+2*m].map(v=>v.toFixed(3)).join(' ');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${id} view">`+
+    (bp? `<style>.dt{font-family:"Courier New",ui-monospace,monospace;font-weight:700;fill:#fff;paint-order:stroke;stroke:#0f3a6b;stroke-width:4px;stroke-linejoin:round;vector-effect:non-scaling-stroke}.lbl{fill:#ffe9a8}</style>`
+        : `<style>.dt{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;fill:#25303a;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round;vector-effect:non-scaling-stroke}.lbl{font-weight:600;fill:#7a1414}</style>`)+
+    out.join('')+dimOut.join('')+`</svg>`;
+}
+
+/* =========================================================
+   UI
+   ========================================================= */
+function buildControls(){
+  const root=$('#controls'); root.innerHTML=''; $('#equipFields').innerHTML='';
+  for(const sec of SCHEMA){
+    const inPanel = sec.id==='equip';
+    const d=document.createElement(inPanel?'div':'details'); d.className=inPanel?'':'sec'; d.dataset.sec=sec.id; if(sec.open) d.open=true;
+    d.innerHTML=inPanel? `<p class="offmsg" id="equipOff" hidden>Turn on the lean-to to park equipment on the pad.</p><div class="fields"></div>` : `<summary>${sec.title}</summary><div class="fields"></div>`;
+    const fw=d.querySelector('.fields');
+    for(const f of sec.fields){
+      const row=document.createElement(f.type==='check'?'label':'div'); row.className='field '+(f.type||'num'); row.dataset.k=f.k;
+      const hint=f.hint?`<em>${f.hint}</em>`:'';
+      if(f.type==='check') row.innerHTML=`<input type="checkbox" data-k="${f.k}"><span class="lbl">${f.label}${hint}</span>`;
+      else if(f.type==='select') row.innerHTML=`<label class="lbl" for="f_${f.k}">${f.label}${hint}</label><select id="f_${f.k}" data-k="${f.k}">${f.options.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>`;
+      else row.innerHTML=`<label class="lbl" for="f_${f.k}">${f.label}${hint}</label><span class="inp"><button type="button" class="step" data-k="${f.k}" data-d="-1" aria-label="decrease">−</button><input id="f_${f.k}" type="number" inputmode="decimal" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}"><button type="button" class="step" data-k="${f.k}" data-d="1" aria-label="increase">+</button><span class="unit">${f.unit||''}</span></span>`;
+      fw.appendChild(row);
+    }
+    (inPanel? $('#equipFields') : root).appendChild(d);
+  }
+  for(const host of [root, $('#equipFields')]) bindControls(host);
+}
+function bindControls(root){
+  root.addEventListener('input',e=>{
+    const el=e.target, k=el.dataset.k; if(!k) return; const f=FIELD[k];
+    if(f.type==='check') S[k]=el.checked;
+    else if(f.type==='select') S[k]=f.num? Number(el.value) : el.value;
+    else { const v=parseFloat(el.value); if(!isFinite(v)) return; S[k]=v; }
+    update(f.type?true:false);
+  });
+  root.addEventListener('change',e=>{ if(e.target.type==='number'){ update(true); } });
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('.step'); if(!b) return;
+    const f=FIELD[b.dataset.k]; const v=Number(S[f.k])+Number(b.dataset.d)*f.step;
+    S[f.k]=Math.round(clamp(v,f.min,f.max)/f.step)*f.step; update(true);
+  });
+}
+function syncControls(){
+  for(const f of Object.values(FIELD)){
+    const el=document.querySelector(`input[data-k="${f.k}"],select[data-k="${f.k}"]`); if(!el) continue;
+    if(f.type==='check') el.checked=!!S[f.k];
+    else if(document.activeElement!==el) el.value=S[f.k];
+    const row=el.closest('.field');
+    const off=(f.when&&!f.when(S)) || (f.k!=='lean' && !S.lean && SCHEMA.find(sec=>sec.fields.includes(f)).id==='lean');
+    row.classList.toggle('dis',!!off);
+  }
+  document.querySelectorAll('details.sec').forEach(d=>{const sec=SCHEMA.find(x=>x.id===d.dataset.sec); d.classList.toggle('off',!!(sec.lean&&!S.lean));});
+  $('#equipPanel').classList.toggle('off',!S.lean); $('#equipOff').hidden=!!S.lean;
+}
+
+function buildViewChips(){
+  const c=$('#chips'); c.innerHTML='';
+  VIEWS.forEach(v=>{
+    const b=document.createElement('button'); b.type='button'; b.className='chip'+(S.views[v.id]?' on':''); b.textContent=v.chip;
+    b.onclick=()=>{ S.views[v.id]=!S.views[v.id]; if(!Object.values(S.views).some(Boolean)) S.views[v.id]=true; buildViewChips(); update(true); };
+    c.appendChild(b); c.appendChild(document.createTextNode(' '));
+  });
+}
+
+let MODEL=null, CALC=null;
+function renderViews(){
+  const wrap=$('#views');
+  const on=VIEWS.filter(v=>S.views[v.id]);
+  // keep existing cards to avoid flicker
+  const want=on.map(v=>v.id).join(',');
+  if(wrap.dataset.ids!==want){
+    wrap.innerHTML=on.map(v=>`<div class="vcard" data-v="${v.id}"><div class="vhead"><span>${v.title}</span>${v.id==='iso'?'<button type="button" data-act="flip">Rotate</button>':''}<button type="button" data-act="svg">SVG</button></div><div class="vbody"></div></div>`).join('');
+    wrap.dataset.ids=want;
+  }
+  const desktop=matchMedia('(min-width:980px)').matches;
+  $('#swipeHint').textContent=(!desktop&&on.length>1)?'swipe ↔':'';
+  wrap.querySelectorAll('.vcard').forEach(card=>{
+    const id=card.dataset.v;
+    const w=Math.max(260,card.clientWidth-8);
+    const h=desktop? innerHeight*0.58 : innerHeight*0.36;
+    card.querySelector('.vbody').innerHTML=renderSVG(id,MODEL,w,h);
+  });
+}
+
+function renderInfo(){
+  const s=S,c=CALC; const st=[];
+  st.push(['Trailer',`${fmtFt(s.L)} × ${fmtFt(s.W)}`,`${fmtFt(c.roofZ)} to roof`]);
+  if(s.lean && c.slope>0){
+    st.push(['Roof pitch',`${c.pitch12.toFixed(1)} / 12`,`${c.angle.toFixed(1)}°`]);
+    st.push(['Lean-to roof',`${Math.round(c.roofArea)} sq ft`,`${fmtFt(c.roofLen)} × ${fmtFt(c.slopeLen)} slope`]);
+    st.push(['Pad',`${fmtFt(c.leanL)} × ${fmtFt(s.padW)}`,`${Math.round(c.padArea)} sq ft · ${(c.padVol/27).toFixed(2)} cu yd`]);
+    st.push(['Concrete',`${c.bags} bags`,`${s.bag} lb @ ${s.padT}" deep`]);
+    st.push(['Posts',`${s.frontPosts} front · ${s.rearPosts} rear`,`${fmtFt(c.frontSpan)} o.c. front`]);
+    st.push(['Rafters',`${c.rafX.length} × ${s.rafter}`,`@ ${fmtFt(s.rafterOC)} o.c.`]);
+    const pc={}; c.panelCombo.forEach(l=>pc[l]=(pc[l]||0)+c.columns);
+    st.push(['Metal panels',Object.entries(pc).sort((a,b)=>b[0]-a[0]).map(([l,n])=>`${n}× 3×${l}`).join(' + '),`${c.columns} columns`]);
+    st.push(['Eave height',fmtFt(c.eaveZ),'at drip edge']);
+  }
+  const M=materials(s,c);
+  if(s.piers) st.push(['Piers',`${s.pierCount} × ${s.pierDia}" sonotube`,`${fmtFt(c.pierLen)} each, ${c.tubesPer*s.pierCount} tubes`]);
+  if(M.items.length) st.push(['Est. total',money(M.total),'incl. tax']);
+  $('#stats').innerHTML=st.map(([a,b,i])=>`<div class="stat"><i>${a}</i><b>${b}</b><i>${i}</i></div>`).join('');
+  const eq=c.equip||[];
+  $('#equipSum').textContent = eq.length? `${eq.length} machine${eq.length>1?'s':''} · ${eq.every(i=>i.fits&&i.clear>=0)?'all fit':'check fit'}` : '';
+  $('#fit').innerHTML = eq.length? `<h3>Fit check</h3><table class="fitt"><thead><tr><th>Machine</th><th class="n">L × W × H</th><th class="n">Headroom</th><th class="n">Fits</th></tr></thead><tbody>`+
+    eq.map(it=>`<tr><td>${esc(it.name)}</td><td class="n">${fmtFt(it.Lf)} × ${fmtFt(it.Wf)} × ${fmtFt(it.Hf)}</td><td class="n ${it.clear<0?'bad':it.clear<0.5?'warn':''}">${fmtFt(it.clear)}</td><td class="n ${it.fits?'ok':'bad'}">${it.fits?'✓':'✗'}</td></tr>`).join('')+
+    `</tbody></table><p class="note">Parked lengthwise between the rear and front posts. Headroom is to the underside of the rafters above each machine; the front beam is ${fmtFt(s.postClear)} off the pad. The Top view shows the layout through the roof.</p>` : '';
+  $('#warns').innerHTML=warnings(s,c).map(([cls,t])=>`<div class="w ${cls}">${esc(t)}</div>`).join('');
+  // materials table
+  if(!M.items.length){ $('#matTable').innerHTML='<p class="note">Turn on the lean-to or the foundation piers to see materials.</p>'; return; }
+  const cats=[]; const byCat={};
+  M.items.forEach(i=>{ if(!byCat[i.cat]){byCat[i.cat]=[];cats.push(i.cat);} byCat[i.cat].push(i); });
+  let h='';
+  for(const cat of cats){
+    const its=byCat[cat], tot=its.reduce((a,b)=>a+b.total,0), on=!s.excl[cat], open=!CLOSED.has(cat);
+    h+=`<details class="mcat${on?'':' excl'}" data-cat="${esc(cat)}"${open?' open':''}><summary>`+
+       `<input type="checkbox" class="mchk" aria-label="Include ${esc(cat)} in total"${on?' checked':''}>`+
+       `<span class="mname">${esc(cat)}<small>${its.length} item${its.length>1?'s':''}${on?'':' · not in total'}</small></span>`+
+       `<span class="mtot">${money(tot)}</span></summary>`+
+       '<table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Each</th><th class="n">Total</th></tr></thead><tbody>';
+    for(const i of its) h+=`<tr><td>${esc(i.name)}${i.note?`<small>${esc(i.note)}</small>`:''}</td><td class="n">${i.qty}</td><td class="n">${money(i.up)}</td><td class="n">${money(i.total)}</td></tr>`;
+    h+='</tbody></table></details>';
+  }
+  const nEx=cats.filter(c=>s.excl[c]).length;
+  h+=`<table class="totals"><tbody><tr class="sub"><td>Subtotal${nEx?` <small>${nEx} section${nEx>1?'s':''} excluded</small>`:''}</td><td class="n">${money(M.sub)}</td></tr>`;
+  h+=`<tr class="sub"><td>Tax (${s.prices.taxPct}%)</td><td class="n">${money(M.tax)}</td></tr>`;
+  h+=`<tr class="tot"><td>Total</td><td class="n">${money(M.total)}</td></tr></tbody></table>`;
+  $('#matTable').innerHTML=h;
+}
+const CLOSED=new Set();
+$('#matTable').addEventListener('click',e=>{
+  const cb=e.target.closest('.mchk'); if(!cb) return;
+  e.preventDefault();               // keep the section from opening/closing
+  const cat=cb.closest('details').dataset.cat;
+  S.excl[cat]=!S.excl[cat]; update(false,true);
+});
+$('#matTable').addEventListener('toggle',e=>{
+  const d=e.target; if(!d.classList||!d.classList.contains('mcat')) return;
+  if(d.open) CLOSED.delete(d.dataset.cat); else CLOSED.add(d.dataset.cat);
+},true);
+
+function buildPrices(){
+  $('#pgrid').innerHTML=`<p class="psrc">Defaults: ${PRICE_SOURCE}</p>`+PRICE_DEFS.map(([k,l])=>k==='h'?`<h4 class="ph">${l}</h4>`:`<label for="p_${k}">${l}</label><input id="p_${k}" type="number" inputmode="decimal" step="0.01" min="0" data-p="${k}" value="${S.prices[k]}">`).join('');
+}
+$('#pgrid').addEventListener('input',e=>{const k=e.target.dataset.p; const v=parseFloat(e.target.value); if(k&&isFinite(v)&&v>=0){S.prices[k]=v; update(false,true);}});
+$('#resetPrices').onclick=()=>{S.prices={...DEFAULT_PRICES}; buildPrices(); update(false,true);};
+
+let raf=0;
+function update(full=true, pricesOnly=false){
+  sanitize(S);
+  CALC=compute(S);
+  if(!pricesOnly){ MODEL=buildModel(S,CALC); }
+  syncControls();
+  cancelAnimationFrame(raf);
+  raf=requestAnimationFrame(()=>{ if(!pricesOnly) renderViews(); renderInfo(); });
+  saveState();
+}
+
+// view card buttons
+$('#views').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const id=b.closest('.vcard').dataset.v;
+  if(b.dataset.act==='flip'){ S.isoFront=!S.isoFront; update(true); }
+  if(b.dataset.act==='svg'){
+    const svg=b.closest('.vcard').querySelector('svg').outerHTML;
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+    a.download=`trailer-${id}.svg`; document.body.appendChild(a); a.click(); a.remove();
+  }
+});
+$('#collapseBtn').onclick=()=>{const v=$('#viewer'); v.classList.toggle('collapsed'); $('#collapseBtn').textContent=v.classList.contains('collapsed')?'Show':'Hide'; if(!v.classList.contains('collapsed')) renderViews();};
+function toast(t){const el=$('#toast'); el.textContent=t; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),1800);}
+$('#shareBtn').onclick=async()=>{ saveState(); try{ await navigator.clipboard.writeText(location.href); toast('Link copied'); }catch(e){ prompt('Copy this link:',location.href); } };
+$('#printBtn').onclick=()=>window.print();
+$('#resetBtn').onclick=()=>{ if(confirm('Reset every setting (and prices) to the defaults?')){ S=deepCopy(DEFAULTS); buildPrices(); buildViewChips(); update(true); } };
+function blueprintHTML(){
+  const s=S,c=CALC,M=materials(s,c);
+  const bw=Math.max(340,Math.min(1200,innerWidth-40)); const svg=renderSVG('bp',MODEL,bw,bw*0.68,{bp:true});
+  const today=new Date().toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+  const spec=[['Trailer',`${fmtFt(s.L)} × ${fmtFt(s.W)}, ${fmtFt(c.roofZ)} to roof`],['Tongue',fmtFt(s.tongue)],
+    ['Support', s.wheels? `${s.axles} axle${s.axles>1?'s':''}, ${s.tireIn}" tires` : `blocks, floor ${fmtFt(s.floorH)} up`]];
+  if(s.lean&&c.slope>0) spec.push(['Lean-to',`${fmtFt(c.leanL)} long, ${s.side} side`],['Pad',`${fmtFt(c.leanL)} × ${fmtFt(s.padW)} × ${s.padT}"`],
+    ['Roof pitch',`${c.pitch12.toFixed(1)}/12 (${c.angle.toFixed(1)}°)`],['Posts',`${s.frontPosts} front @ ${fmtFt(c.frontSpan)} o.c. · ${s.rearPosts} rear`],
+    ['Beams',`${['','single','doubled','tripled'][s.beamPly]} ${s.beam}`],['Rafters',`${s.rafter} @ ${fmtFt(s.rafterOC)} o.c.`],['Eave',`${fmtFt(c.eaveZ)} above grade`]);
+  if(s.piers) spec.push(['Foundation',`${s.pierCount} sonotube piers, ${s.pierDia}" dia., ${fmtFt(s.pierDepth)} below grade`]);
+  (c.equip||[]).forEach(it=>spec.push(['Equipment',`${it.name}: ${fmtFt(it.Lf)} × ${fmtFt(it.Wf)} × ${fmtFt(it.Hf)}, ${it.fits?'fits':'does not fit'}, ${fmtFt(it.clear)} headroom`]));
+  const cats=[],by={}; M.items.forEach(i=>{ if(!by[i.cat]){by[i.cat]=[];cats.push(i.cat);} by[i.cat].push(i); });
+  let rows='';
+  cats.forEach(cat=>{
+    const ex=s.excl[cat], tot=by[cat].reduce((a,b)=>a+b.total,0);
+    rows+=`<tr class="cat${ex?' ex':''}"><td colspan="4">${esc(cat)}${ex?' <span>— not in total</span>':''}</td><td class="n">${money(tot)}</td></tr>`;
+    by[cat].forEach((i,k)=>{ const id='c_'+(cat+'_'+i.name).replace(/[^a-z0-9]+/gi,'_');
+      rows+=`<tr class="${ex?'ex':''}"><td class="ck"><input type="checkbox" id="${id}"></td><td><label for="${id}">${esc(i.name)}${i.note?`<small>${esc(i.note)}</small>`:''}</label></td><td class="n q">${i.qty}</td><td class="n">${money(i.up)}</td><td class="n">${money(i.total)}</td></tr>`; });
+  });
+  const nEx=cats.filter(x=>s.excl[x]).length;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blueprint — ${fmtFt(s.L)} trailer lean-to</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0f3a6b;color:#eaf2ff;font:16px/1.45 "Courier New",ui-monospace,monospace;
+background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:20px 20px,20px 20px,100px 100px,100px 100px}
+.wrap{max-width:1300px;margin:0 auto;padding:16px}
+.sheet{border:2px solid #eaf2ff;padding:10px;position:relative}
+.sheet svg{width:100%;height:auto;display:block}
+.tb{display:grid;grid-template-columns:2fr 1fr 1fr;border:2px solid #eaf2ff;border-top:0}
+.tb div{padding:8px 10px;border-right:1px solid #eaf2ff}.tb div:last-child{border-right:0}
+.tb b{display:block;font-size:22px;letter-spacing:1px}.tb i{font-style:normal;font-size:12px;opacity:.75;text-transform:uppercase;letter-spacing:1px}
+h2{font-size:20px;letter-spacing:2px;text-transform:uppercase;border-bottom:2px solid #eaf2ff;padding-bottom:6px;margin:28px 0 10px}
+.spec{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 18px}
+.spec div{border-bottom:1px dashed rgba(234,242,255,.4);padding:4px 0}.spec span{opacity:.7;font-size:13px;text-transform:uppercase;display:block}
+table{width:100%;border-collapse:collapse;font-size:16px}
+td,th{padding:9px 6px;border-bottom:1px solid rgba(234,242,255,.3);vertical-align:top}
+th{text-align:left;font-size:13px;opacity:.75;text-transform:uppercase}.n{text-align:right;white-space:nowrap}.q{font-weight:700;font-size:18px}
+tr.cat td{border-bottom:2px solid #eaf2ff;font-weight:700;font-size:17px;padding-top:18px;text-transform:uppercase;letter-spacing:1px}
+tr.cat span{font-weight:400;text-transform:none;opacity:.8}
+tr.ex td{opacity:.5}
+td.ck{width:44px}input[type=checkbox]{width:26px;height:26px;accent-color:#ffe9a8;cursor:pointer}
+label{cursor:pointer;display:block}small{display:block;font-size:12.5px;opacity:.7}
+tr.done label{text-decoration:line-through;opacity:.6}
+.tot{margin-top:18px;margin-left:auto;max-width:420px;border:2px solid #eaf2ff}
+.tot div{display:flex;justify-content:space-between;padding:9px 12px;border-bottom:1px solid rgba(234,242,255,.35)}
+.tot div:last-child{border-bottom:0;font-size:24px;font-weight:700;background:rgba(255,255,255,.08)}
+.bar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:transparent;color:#eaf2ff;border:2px solid #eaf2ff;padding:8px 14px;font:inherit;cursor:pointer}
+.prog{opacity:.8;margin-right:auto;align-self:center}
+.note{font-size:12.5px;opacity:.7;margin-top:18px}
+@media (max-width:640px){body{font-size:15px}.tb{grid-template-columns:1fr}.tb div{border-right:0;border-bottom:1px solid #eaf2ff}td,th{padding:8px 3px}table{font-size:14.5px}th.h{display:none}td.hh{display:none}}
+@media print{body{background:#fff;color:#000}.bar{display:none}.sheet,.tb,.tb div,.tot{border-color:#000}h2{border-color:#000}
+.sheet{background:#0f3a6b;-webkit-print-color-adjust:exact;print-color-adjust:exact}td,th,tr.cat td{border-color:#999}input[type=checkbox]{accent-color:#000}}
+</style></head><body><div class="wrap">
+<div class="bar"><span class="prog" id="prog"></span><button onclick="clearAll()">Clear checks</button><button onclick="print()">Print</button></div>
+<div class="sheet">${svg}</div>
+<div class="tb"><div><i>Project</i><b>${fmtFt(s.L)} CONSTRUCTION TRAILER${s.lean?' + METAL LEAN-TO':''}</b></div><div><i>Date</i><b style="font-size:17px">${esc(today)}</b></div><div><i>Scale</i><b style="font-size:17px">NTS · ISOMETRIC</b></div></div>
+<h2>Specifications</h2><div class="spec">${spec.map(([a,b])=>`<div><span>${a}</span>${esc(b)}</div>`).join('')}</div>
+${M.items.length? `<h2>Materials checklist</h2>
+<table><thead><tr><th></th><th>Item</th><th class="n">Qty</th><th class="n">Each</th><th class="n">Total</th></tr></thead><tbody>${rows}</tbody></table>
+<h2>Cost summary</h2>
+<div class="tot"><div><span>Subtotal${nEx?` (${nEx} section${nEx>1?'s':''} excluded)`:''}</span><span>${money(M.sub)}</span></div>
+<div><span>Tax (${s.prices.taxPct}%)</span><span>${money(M.tax)}</span></div><div><span>TOTAL</span><span>${money(M.total)}</span></div></div>
+<p class="note">Prices: ${esc(PRICE_SOURCE)} unless edited. Quantities are planning estimates, not an engineered design.</p>`
+ : '<p>No lean-to selected, so there are no materials to list.</p>'}
+</div><script>
+const KEY='bp-checks-${PRICE_VER}';let st={};try{st=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+const boxes=[...document.querySelectorAll('td.ck input')];
+function prog(){const n=boxes.filter(b=>b.checked).length;document.getElementById('prog').textContent=boxes.length?n+' of '+boxes.length+' items checked':'';}
+boxes.forEach(b=>{b.checked=!!st[b.id];b.closest('tr').classList.toggle('done',b.checked);b.addEventListener('change',()=>{st[b.id]=b.checked;b.closest('tr').classList.toggle('done',b.checked);try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}prog();});});
+function clearAll(){boxes.forEach(b=>{b.checked=false;b.closest('tr').classList.remove('done')});st={};try{localStorage.removeItem(KEY)}catch(e){}prog();}
+prog();
+<\/script></body></html>`;
+}
+$('#bpBtn').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([blueprintHTML()],{type:'text/html'}));
+  const w=window.open(url,'_blank');
+  if(!w) location.href=url;   // pop-up blocked: open in this tab
+};
+try{ if(localStorage.getItem('equipOpen')==='0') $('#equipPanel').open=false; }catch(e){}
+$('#equipPanel').addEventListener('toggle',()=>{ try{ localStorage.setItem('equipOpen',$('#equipPanel').open?'1':'0'); }catch(e){} });
+let rt=0; addEventListener('resize',()=>{clearTimeout(rt); rt=setTimeout(()=>renderViews(),150);});
+
+$('#priceNote').textContent='Default prices: '+PRICE_SOURCE+'. Most items were in stock there; the Gibraltar roof panels may need delivery or ship-to-store. Form stakes are an estimate.';
+buildControls(); buildViewChips(); buildPrices(); update(true);
+</script>
+</body>
+</html>
