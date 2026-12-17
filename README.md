@@ -18,6 +18,7 @@ A one-page site that draws a towable construction trailer with an optional metal
 - **Metal roofing:** counts 3 ft wide panels in 8, 10 or 12 ft lengths. *Auto* picks the combination with the least waste, lapping panels when the run is longer than 12 ft. It also counts flashing and screws.
 - **Concrete pad:** sized from the lean-to (length × pad width). It estimates 60 lb or 80 lb bags for 4, 5, 6 or 8 in forms, plus form boards and stakes.
 - **Equipment fit check:** you can park a Kubota B2320 (with or without the LA304 loader, BH65 backhoe and ROPS folded), a John Deere lawn tractor, a push mower, a garden dump trailer and a DR brush mower on the pad. The site lays them out and shows the headroom for each one, plus any machine that won't fit.
+- **Assembly guide:** a second button opens an exploded isometric view of the lean-to with numbered layers, the assembly steps worked out from your design, and close-up drawings of each key connection: post base, post cap and beam, rafter tie, purlins and screws, flashing at the trailer roof, and the sonotube pier.
 - **Blueprint and checklist:** a button opens a large isometric blueprint with a materials checklist and a cost summary.
 - **Cost:** a full materials table with editable unit prices and sales tax.
 

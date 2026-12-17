@@ -167,6 +167,7 @@ footer{max-width:1500px;margin:0 auto;padding:4px 14px 30px;font-size:12px;color
       <button class="chip" id="resetPrices" type="button" style="margin-top:10px">Reset prices</button>
     </details>
     <button type="button" class="bpbtn" id="bpBtn">Open blueprint &amp; materials checklist ↗</button>
+    <button type="button" class="bpbtn" id="asmBtn">Open assembly guide — exploded view &amp; details ↗</button>
     <p class="note" id="priceNote"></p><p class="note">Prices change often, so check them before you buy, and edit any of them to match your supplier. Quantities are estimates for planning, not an engineered design; check local code for snow/wind loads, post footings and setbacks.</p>
   </section>
 </main>
@@ -1019,6 +1020,9 @@ function renderSVG(id, model, pxW, pxH, opts={}){
   const grow=(x,y)=>{if(x<minX)minX=x;if(y<minY)minY=y;if(x>maxX)maxX=x;if(y>maxY)maxY=y;};
   for(const name of order){
     if(bp&&name==='ground') continue;
+    if(opts.skip&&opts.skip.includes(name)) continue;
+    const ez=(opts.explode&&opts.explode[name])||0;
+    const cut=opts.cut&&opts.cut.names.includes(name)? opts.cut : null;
     let items=(g[name]||[]).filter(it=>!it.views||it.views.includes(vid));
     items=items.filter(it=>!it.n || V.dot(it.n,cam.f) < -1e-6);
     if(name==='equip'){ // draw machine by machine, farthest first
@@ -1026,8 +1030,9 @@ function renderSVG(id, model, pxW, pxH, opts={}){
       const om={}; for(const k in od) om[k]=od[k].reduce((a,b)=>a+b,0)/od[k].length;
       items=items.map(it=>({it,d:depth(it),o:om[it.obj]})).sort((a,b)=>(b.o-a.o)||(b.d-a.d)).map(o=>o.it);
     } else items=items.map(it=>({it,d:depth(it)})).sort((a,b)=>b.d-a.d).map(o=>o.it);
+    if(cut) items=items.filter(it=>it.pts.reduce((a,q)=>a+q[0],0)/it.pts.length < cut.xMax);
     for(const it of items){
-      const pts=it.pts.map(P);
+      const pts=(ez? it.pts.map(q=>[q[0],q[1],q[2]+ez]) : it.pts).map(P);
       if(name!=='ground') pts.forEach(p=>grow(p[0],p[1]));
       const ps=pts.map(p=>p[0].toFixed(3)+','+p[1].toFixed(3)).join(' ');
       let opv=it.op; if(id==='plan'&&model.hasEquip&&['roof','roofDeco','purlins','rafters','flash'].includes(name)) opv=Math.min(opv??1,0.3);
@@ -1049,7 +1054,7 @@ function renderSVG(id, model, pxW, pxH, opts={}){
   const fs=11.5/scale;
   // dimensions
   const dimOut=[];
-  for(const d of model.dims){
+  for(const d of (opts.noDims?[]:model.dims)){
     if(!d.views.includes(vid)) continue;
     const a=P(d.a), b=P(d.b);
     const L2=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L2<0.3) continue;
@@ -1069,13 +1074,28 @@ function renderSVG(id, model, pxW, pxH, opts={}){
     [A,B].forEach(p=>grow(p[0]+ox*ext,p[1]+oy*ext));
     const tw=d.text.length*fs*0.32; grow(mx-tw,my-fs); grow(mx+tw,my+fs);
   }
-  for(const t of model.texts){
+  for(const t of (opts.noDims?[]:model.texts)){
     if(!t.views.includes(vid)) continue;
     if(model.hasEquip && vid==='plan' && !t.small) continue;
     const p=P(t.p); const tw=t.text.length*fs*0.32;
     dimOut.push(`<text x="${p[0].toFixed(3)}" y="${p[1].toFixed(3)}" font-size="${(fs*(t.small?0.9:1.05)).toFixed(3)}" text-anchor="middle" dominant-baseline="middle" class="dt${t.small?'':' lbl'}">${esc(t.text)}</text>`);
     grow(p[0]-tw,p[1]-fs); grow(p[0]+tw,p[1]+fs);
   }
+  // numbered callouts with leader lines
+  (model.callouts||[]).forEach((co,i)=>{
+    const a=P(co.p), lx=a[0]+co.dx*fs, ly=a[1]+co.dy*fs, right=co.dx>=0;
+    const tw=co.text.length*fs*0.62*0.95;
+    dimOut.push(`<line x1="${a[0].toFixed(3)}" y1="${a[1].toFixed(3)}" x2="${lx.toFixed(3)}" y2="${ly.toFixed(3)}" stroke="#ffe9a8" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`);
+    dimOut.push(`<circle cx="${a[0].toFixed(3)}" cy="${a[1].toFixed(3)}" r="${(fs*0.22).toFixed(3)}" fill="#ffe9a8"/>`);
+    dimOut.push(`<circle cx="${lx.toFixed(3)}" cy="${ly.toFixed(3)}" r="${(fs*0.75).toFixed(3)}" fill="#0f3a6b" stroke="#ffe9a8" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`);
+    dimOut.push(`<text x="${lx.toFixed(3)}" y="${(ly+fs*0.05).toFixed(3)}" font-size="${(fs*0.85).toFixed(3)}" text-anchor="middle" dominant-baseline="middle" class="dt lbl">${co.n??i+1}</text>`);
+    grow(a[0],a[1]); grow(lx-fs,ly-fs); grow(lx+fs,ly+fs);
+    if(!opts.numbersOnly){
+      const tx=right? lx+fs*1.1 : lx-fs*1.1;
+      dimOut.push(`<text x="${tx.toFixed(3)}" y="${ly.toFixed(3)}" font-size="${(fs*0.95).toFixed(3)}" text-anchor="${right?'start':'end'}" dominant-baseline="middle" class="dt">${esc(co.text)}</text>`);
+      grow(right? tx+tw : tx-tw, ly-fs); grow(tx, ly+fs);
+    }
+  });
   const m=fs*1.2;
   const vb=[minX-m,minY-m,(maxX-minX)+2*m,(maxY-minY)+2*m].map(v=>v.toFixed(3)).join(' ');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${id} view">`+
@@ -1326,6 +1346,185 @@ function clearAll(){boxes.forEach(b=>{b.checked=false;b.closest('tr').classList.
 prog();
 <\/script></body></html>`;
 }
+/* ================= Assembly guide ================= */
+function detailKit(){
+  const sg = S.side==='right'? -1 : 1;           // q>0 = toward the 45° camera
+  const L={pad:[],rails:[],rearPosts:[],frontBeam:[],rafters:[],purlins:[],roof:[],flash:[]};
+  const B=(layer,x0,x1,q0,q1,z0,z1,col,o)=>L[layer].push(...box(x0,x1,sg*q0,sg*q1,z0,z1,col,o));
+  const C=(layer,x,q,z0,z1,r,col)=>{ const n=20,v=[]; for(const z of [z0,z1]) for(let i=0;i<n;i++){const t=i/n*Math.PI*2; v.push([x+r*Math.cos(t),sg*q+r*Math.sin(t),z]);}
+    const f=[[...Array(n).keys()],[...Array(n).keys()].map(i=>i+n)]; for(let i=0;i<n;i++){const j=(i+1)%n; f.push([i,j,n+j,n+i]);} L[layer].push(...solid(v,f,col)); };
+  const H=(layer,pts,col)=>L[layer].push(...solid(pts.map(([x,q,z])=>[x,sg*q,z]),HEX,col));   // 8-point hexahedron
+  const co=[]; const lab=(x,q,z,text,dx,dy)=>co.push({p:[x,sg*q,z],text,dx:Math.sign(dx)*Math.min(Math.abs(dx),2.6),dy:Math.sign(dy)*Math.min(Math.abs(dy),2)});
+  const model=()=>({groups:Object.entries(L).map(([name,items])=>({name,items})),dims:[],texts:[],callouts:co});
+  return {B,C,H,lab,model};
+}
+const IN=1/12, W1='#c9a26b', TR='#a98e5f', ST='#8d9399', CO='#c8c5bd';
+function detailPostBase(){
+  const K=detailKit(), p=3.5*IN;
+  K.B('pad',-1.2,1.2,-1.2,1.2,-0.33,0,CO,{top:'#d4d1ca'});
+  K.B('rearPosts',-0.25,0.25,-0.22,0.22,0,0.02,ST);                       // base plate
+  K.B('rearPosts',-p/2-0.01,p/2+0.01,-0.24,-p/2,0.02,0.33,ST); K.B('rearPosts',-p/2-0.01,p/2+0.01,p/2,0.24,0.02,0.33,ST); // side straps
+  K.C('rearPosts',0,0,-0.3,0.07,0.04,'#bbb');                             // wedge anchor
+  K.B('frontBeam',-p/2,p/2,-p/2,p/2,0.08,1.8,TR);                          // post
+  K.lab(0,0.2,1.2,'4x4 PT post, set plumb',4,-2);
+  K.lab(0.05,0.24,0.25,'Simpson ABA44Z post base',4,0.5);
+  K.lab(0,0,0.07,'1/2" × 4-1/4" wedge anchor',-4,-3);
+  K.lab(0.9,-0.9,0,'4" slab (or 6"), cured 7 days',-4,2.5);
+  return K.model();
+}
+function detailPostCap(){
+  const K=detailKit(), p=3.5*IN, bw=3*IN, bd=7.25*IN;
+  K.B('rearPosts',-p/2,p/2,-p/2,p/2,0,1.2,TR);
+  K.B('frontBeam',-p/2-0.01,p/2+0.01,-bw/2-0.02,bw/2+0.02,1.2,1.22,ST);  // cap plate
+  K.B('frontBeam',-p/2-0.01,p/2+0.01,-bw/2-0.03,-bw/2-0.01,0.9,1.5,ST); K.B('frontBeam',-p/2-0.01,p/2+0.01,bw/2+0.01,bw/2+0.03,0.9,1.5,ST);
+  K.B('rafters',-1.6,1.6,-bw/2,0,1.22,1.22+bd,W1); K.B('rafters',-1.6,1.6,0,bw/2,1.22,1.22+bd,'#d1ad78');
+  K.lab(-1.2,bw/2,1.22+bd,'Doubled beam — joints land over a post',-3.5,-2);
+  K.lab(0,bw/2+0.03,1.35,'Simpson BC4Z post cap, nails/SD screws each side',4,1.5);
+  K.lab(0,p/2,0.6,'Post cut to length, top square',4,1);
+  return K.model();
+}
+function detailRafterTie(){
+  const K=detailKit(), bw=3*IN, bd=7.25*IN, rt=1.5*IN, rd=3.5*IN, sl=CALC?CALC.slope:0.3;
+  K.B('rearPosts',-1.2,1.2,-bw/2,bw/2,0,bd,W1);                              // beam (runs along x)
+  const z=u=>bd+rd+u*sl*-1+0.0;                                             // rafter slopes down toward +q
+  const a=-0.9,b=0.9;
+  K.H('rafters',[[-rt/2,a,bd+(-a)*sl*0],[rt/2,a,bd],[rt/2,b,bd-(b-a)*sl*0.0],[-rt/2,b,bd],[-rt/2,a,bd+rd],[rt/2,a,bd+rd],[rt/2,b,bd+rd],[-rt/2,b,bd+rd]].map(([x,q,zz])=>[x,q,zz]),W1);
+  K.B('flash',rt/2,rt/2+0.01,-0.12,0.12,bd-0.35,bd+0.25,ST);              // H2.5A on the rafter side
+  K.B('flash',rt/2,rt/2+0.14,-0.12,-0.11,bd-0.35,bd-0.02,ST);
+  K.lab(0,0.7,bd+rd,`${S.rafter} rafter @ ${fmtFt(S.rafterOC)} o.c.`,4,-2);
+  K.lab(rt/2+0.01,0,bd,'Simpson H2.5AZ tie, every rafter, both beams',4,2);
+  K.lab(-1,-bw/2,bd*0.5,'Front/rear beam',-4,1);
+  return K.model();
+}
+function detailPurlinPanel(){
+  const K=detailKit(), rt=1.5*IN, rd=3.5*IN, pt=1.5*IN, pw=3.5*IN;
+  [-1.2,1.2].forEach(x=>K.B('rafters',x-rt/2,x+rt/2,-1.5,1.5,0,rd,W1));
+  [-1,0,1].forEach(q=>K.B('purlins',-1.7,1.7,q-pw/2,q+pw/2,rd,rd+pt,'#d8b47c'));
+  const z0=rd+pt+0.25;                                                       // panel lifted to show screws
+  K.B('roof',-1.5,1.5,-1.4,1.4,z0,z0+0.03,'#b9c0c6');
+  for(let k=0;k<=4;k++){ const x=-1.5+k*0.75; K.B('roof',x-0.04,x+0.04,-1.4,1.4,z0+0.03,z0+0.09,'#9aa2a9'); }
+  [-1,0,1].forEach(q=>[-1.31,-0.56,0.19,0.94].forEach(x=>K.C('flash',x,q,z0+0.03,z0+0.12,0.035,'#3b4044')));
+  K.lab(1.5,1.4,z0+0.09,'SM-Rib panel, 3 ft coverage — lap 1 rib at side seams',3,-2.5);
+  K.lab(-0.56,0,z0+0.12,'#10 × 1-1/2" screws in the flat, every purlin',-4,-2);
+  K.lab(1.7,1,rd+pt,`2x4 purlins flat @ ${fmtFt(S.purlinOC)} o.c.`,3.5,1.5);
+  K.lab(-1.2,-1.5,rd*0.5,'Rafter',-4,2);
+  return K.model();
+}
+function detailFlashing(){
+  const K=detailKit(), c=CALC, sl=c?c.slope:0.3;
+  K.B('pad',-1.5,1.5,-1.8,0,-1.6,0,'#f1efe8',{top:'#dcdcd8'});            // trailer wall + roof (q<0 is trailer)
+  const zt=u=>-u*sl;                                                        // lean-to roof top falls toward +q
+  K.H('roof',[[-1.5,0,zt(0)-0.04],[1.5,0,zt(0)-0.04],[1.5,1.8,zt(1.8)-0.04],[-1.5,1.8,zt(1.8)-0.04],[-1.5,0,zt(0)],[1.5,0,zt(0)],[1.5,1.8,zt(1.8)],[-1.5,1.8,zt(1.8)]],'#b9c0c6');
+  K.H('flash',[[-1.3,-0.33,0.02],[1.3,-0.33,0.02],[1.3,0,0.02],[-1.3,0,0.02],[-1.3,-0.33,0.05],[1.3,-0.33,0.05],[1.3,0,0.05],[-1.3,0,0.05]],'#8f979e');
+  K.H('flash',[[-1.3,0,zt(0)+0.02],[1.3,0,zt(0)+0.02],[1.3,0.42,zt(0.42)+0.02],[-1.3,0.42,zt(0.42)+0.02],[-1.3,0,zt(0)+0.05],[1.3,0,zt(0)+0.05],[1.3,0.42,zt(0.42)+0.05],[-1.3,0.42,zt(0.42)+0.05]],'#8f979e');
+  K.lab(-1.1,-0.8,0,'Trailer roof edge',-3.5,-2.5);
+  K.lab(1.2,-0.15,0.05,'4" leg on trailer roof — butyl tape + sealant',3.5,-2.5);
+  K.lab(1.2,0.3,zt(0.3)+0.05,'5" leg over panels, screw at each rib high point',3.5,0.5);
+  K.lab(-1.2,1.5,zt(1.5),'Lean-to panel runs up under the flashing',-3.5,2.5);
+  K.lab(0,-0.8,-0.9,'Trailer side wall',-4,1.5);
+  return K.model();
+}
+function detailPier(){
+  const K=detailKit(), r=(S.pierDia||12)/24, above=Math.max(0.6,CALC?CALC.pierAbove:2), dep=S.pierDepth||1.5;
+  K.C('pad',0,0,-dep,0,r,'#9b968a');                                    // below grade (behind the ground cut)
+  K.B('rails',-1.4,1.4,-1.4,1.4,-0.06,0,'#a7b38f',{top:'#b7c49d',op:0.8});
+  K.C('rearPosts',0,0,0,above,r,'#c9c3b6');
+  K.C('frontBeam',-r*0.35,0,above,above+0.25,0.03,'#7a4d3a'); K.C('frontBeam',r*0.35,0,above,above+0.25,0.03,'#7a4d3a');
+  K.B('rafters',-1.3,1.3,-0.17,0.17,above+0.02,above+0.6,'#3a3d40');
+  K.B('frontBeam',-0.3,0.3,-0.25,0.25,above,above+0.02,'#555');
+  K.lab(1.3,0,above+0.6,'Trailer frame rail',3.5,-1.5);
+  K.lab(0,r,above*0.6,`${S.pierDia}" × 4 ft form tube, filled`,3.5,0.5);
+  K.lab(0,r,-dep*0.5,`${fmtFt(dep)} below grade, tamp the hole bottom`,3.5,2);
+  K.lab(0,-r*0.35,above+0.2,'2 × #4 rebar',-4,-2);
+  K.lab(0,-0.3,above+0.02,'Steel shims to snug the frame',-4,1);
+  return K.model();
+}
+function assemblyHTML(){
+  const s=S,c=CALC,M=materials(s,c);
+  const bw=Math.max(340,Math.min(1200,innerWidth-40));
+  let mainSVG='<p>Turn on the lean-to to see the roof assembly.</p>';
+  if(s.lean&&c.slope>0){
+    const Y=c.Y, x0=c.leanX0, x1=c.leanX0+c.leanL;
+    const EX={frontBeam:2.5,rearBeam:2.5,rafters:5,purlins:7,roof:9.5,roofDeco:9.5,flash:12.5};
+    const pc={}; c.panelCombo.forEach(l=>pc[l]=(pc[l]||0)+c.columns);
+    const panels=Object.entries(pc).sort((a,b)=>b[0]-a[0]).map(([l,n])=>`${n} × 3×${l}'`).join(' + ');
+    const xCut=x0+c.leanL*0.5, xm=x0+c.leanL*0.3, um=c.uEdge*0.75;
+    const cos=[
+      {n:9,p:[x0+1,Y(-0.3),c.roofZ+0.04+EX.flash],text:`Transition flashing — ${Math.max(1,Math.ceil((c.roofLen-0.5)/9.5))} × 10'`,dx:-5,dy:-3},
+      {n:8,p:[xm,Y(um),c.zTop(um)+EX.roof],text:`Metal panels — ${panels} (half shown)`,dx:-6,dy:-4},
+      {n:7,p:[x0+c.leanL*0.75,Y(c.purlinU[1]??1),c.zTop(c.purlinU[1]??1)+EX.purlins],text:`2x4 purlins — ${c.purlinU.length} rows @ ${fmtFt(s.purlinOC)}`,dx:6,dy:-1.5},
+      {n:6,p:[c.rafX[Math.floor(c.rafX.length*0.85)],Y(c.uEdge*0.6),c.rafBot(c.uEdge*0.6)+c.rafD+EX.rafters],text:`${s.rafter} rafters — ${c.rafX.length} @ ${fmtFt(s.rafterOC)} o.c., ties both ends`,dx:6,dy:-0.5},
+      {n:5,p:[x1-0.3,Y(c.uPost),c.beamTopF+EX.frontBeam],text:`Front beam — ${['','single','doubled','tripled'][s.beamPly]} ${s.beam}`,dx:6,dy:0.8},
+      {n:4,p:[x0+0.5,Y(c.uRear),c.beamTopR+EX.rearBeam],text:`Rear beam on ${s.rearPosts} posts`,dx:-6,dy:-1},
+      {n:3,p:[c.frontX[c.frontX.length-1],Y(c.uPost),c.padTft+s.postClear*0.5],text:`${s.frontPosts} front posts, cut to ${fmtFt(s.postClear)}`,dx:6,dy:1.5},
+      {n:2,p:[c.frontX[0],Y(c.uPost),c.padTft],text:`Post bases + wedge anchors (${s.frontPosts+s.rearPosts})`,dx:-6,dy:2.2},
+      {n:1,p:[x0+c.leanL*0.45,Y(s.padW*0.85),c.padTft],text:`Slab ${fmtFt(c.leanL)} × ${fmtFt(s.padW)} × ${s.padT}"`,dx:-5,dy:3.5},
+    ];
+    if(s.piers&&c.pierPos.length) cos.push({n:0,p:[c.pierPos[0][0],c.pierPos[0][1],c.pierAbove*0.5],text:`${s.pierCount} sonotube piers under frame`,dx:-6,dy:0.8});
+    mainSVG=renderSVG('bp',{...MODEL,callouts:cos},bw,bw*0.75,{bp:true,explode:EX,noDims:true,skip:['equip'],cut:{names:['roof','roofDeco'],xMax:xCut}});
+  }
+  const dw=Math.max(300,Math.min(560,innerWidth-60));
+  const details=[
+    ['A','Post base to slab',detailPostBase(),['Mark post centers from the plan, drill 1/2" × 4-1/2" deep, blow out dust.','Set the ABA44Z, tap in the wedge anchor, torque the nut.','Set the post, plumb both ways, brace, then nail/screw through the base straps.']],
+    ['B','Post cap & beam',detailPostCap(),['Cut posts so all front beam tops sit in one plane (string line).','Nail the two plies together with joints staggered and over posts.','Fasten the BC4Z to the post and both beam plies.']],
+    ['C','Rafter to beam',detailRafterTie(),[`Lay out rafters every ${fmtFt(s.rafterOC)} on both beams so they run square to the trailer.`,'Birdsmouth or bevel-cut the seat so the rafter bears fully.','Install one H2.5AZ per rafter at each beam (uplift, important in FL).']],
+    ['D','Purlins & panel screws',detailPurlinPanel(),['Start purlins at the eave edge and space up the slope.','Start panels at the end away from prevailing wind; lap one rib.','Drive screws snug, not crushing the washer — in the flat next to each rib.']],
+    ['E','Flashing to trailer roof',detailFlashing(),['Clean the trailer roof edge; run butyl tape under the 4" leg.','Lap flashing pieces 6" and seal the laps.','Screw the 5" leg into the panel high ribs; seal all exposed screw heads on the trailer side.']],
+  ];
+  if(s.piers) details.push(['F','Sonotube pier',detailPier(),[`Dig ${s.pierCount} holes ${fmtFt(s.pierDepth)} deep, a few inches wider than the tube.`,'Set tubes plumb with the tops level to the frame bottom, backfill around them.','Place rebar, fill and rod the concrete, cure, then shim the frame tight.']]);
+  const detHTML=details.map(([k,t,mdl,notes])=>`<div class="det"><h3><span>${k}</span>${t}</h3>${renderSVG('bp',mdl,dw,dw*0.62,{bp:true,noDims:true,numbersOnly:true})}
+    <ul class="key">${mdl.callouts.map((co,i)=>`<li><b>${i+1}</b>${esc(co.text)}</li>`).join('')}</ul>
+    <ol>${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ol></div>`).join('');
+  const steps=[];
+  if(s.piers) steps.push(`Foundation: dig and set ${s.pierCount} sonotube piers under the frame rails, fill (${fmtFt(c.pierLen)} each). See detail F.`);
+  if(s.lean&&c.slope>0){
+    steps.push(`Layout: square the pad ${fmtFt(c.leanL)} × ${fmtFt(s.padW)} against the trailer side; set ${s.padT}" forms and stakes.`,
+      `Pour the slab (${c.bags} bags of ${s.bag} lb mix, dry-pour or mixed), screed toward the outside edge for drainage, cure.`,
+      `Mark post centers: front row ${fmtFt(c.uPost)} out from the wall at ${fmtFt(c.frontSpan)} o.c.; rear row ${fmtFt(c.uRear)} off the wall. Anchor post bases (A).`,
+      `Stand and brace the posts: front cut to ${fmtFt(s.postClear)}, rear cut to ${fmtFt(c.rearPostLen)}. Check heights with a string line.`,
+      `Set post caps and the ${['','single','doubled','tripled'][s.beamPly]} ${s.beam} beams (B). Rear beam top at ${fmtFt(c.beamTopR)}, front beam top at ${fmtFt(c.beamTopF)} above grade.`,
+      `Install ${c.rafX.length} ${s.rafter} rafters (cut ${fmtFt(c.rafLen)}) at ${fmtFt(s.rafterOC)} o.c. with hurricane ties (C). Pitch ${c.pitch12.toFixed(1)}/12.`,
+      `Install ${c.purlinU.length} rows of 2x4 purlins flat across the rafters (D).`,
+      `Roll out the metal: ${c.columns} panel columns starting at one end, ${c.panelCombo.length>1?'lapping '+s.lapIn+'" down the slope, ':''}screws every purlin (D).`,
+      `Flash the joint to the trailer roof (E), then trim and seal.`);
+  }
+  const today=new Date().toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Assembly guide — lean-to</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0f3a6b;color:#eaf2ff;font:16px/1.5 "Courier New",ui-monospace,monospace;
+background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:20px 20px,20px 20px,100px 100px,100px 100px}
+.wrap{max-width:1300px;margin:0 auto;padding:16px}
+.sheet{border:2px solid #eaf2ff;padding:10px}.sheet svg,.det svg{width:100%;height:auto;display:block}
+.tb{display:grid;grid-template-columns:2fr 1fr 1fr;border:2px solid #eaf2ff;border-top:0}
+.tb div{padding:8px 10px;border-right:1px solid #eaf2ff}.tb div:last-child{border-right:0}
+.tb b{display:block;font-size:20px;letter-spacing:1px}.tb i{font-style:normal;font-size:12px;opacity:.75;text-transform:uppercase;letter-spacing:1px}
+h2{font-size:20px;letter-spacing:2px;text-transform:uppercase;border-bottom:2px solid #eaf2ff;padding-bottom:6px;margin:28px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:16px}
+.det{border:2px solid #eaf2ff;padding:10px}
+.det h3{margin:0 0 6px;font-size:17px;text-transform:uppercase;letter-spacing:1px;display:flex;gap:10px;align-items:center}
+.det h3 span{display:inline-grid;place-items:center;width:30px;height:30px;border:2px solid #ffe9a8;color:#ffe9a8;border-radius:50%}
+.det ol{margin:8px 0 0;padding-left:22px;font-size:14.5px;border-top:1px dashed rgba(234,242,255,.4);padding-top:8px}
+.key{list-style:none;margin:6px 0 0;padding:0;font-size:14px;display:grid;gap:3px}
+.key b{display:inline-grid;place-items:center;width:22px;height:22px;border:1.5px solid #ffe9a8;color:#ffe9a8;border-radius:50%;font-size:12px;margin-right:8px}
+ol.steps{padding-left:26px}ol.steps li{margin:6px 0}
+.bar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px}
+.bar button{background:transparent;color:#eaf2ff;border:2px solid #eaf2ff;padding:8px 14px;font:inherit;cursor:pointer}
+.note{font-size:12.5px;opacity:.7;margin-top:18px}
+@media (max-width:640px){.tb{grid-template-columns:1fr}.tb div{border-right:0;border-bottom:1px solid #eaf2ff}}
+@media print{.bar{display:none}body,.sheet,.det{-webkit-print-color-adjust:exact;print-color-adjust:exact}.det{break-inside:avoid}}
+</style></head><body><div class="wrap">
+<div class="bar"><button onclick="print()">Print</button></div>
+<div class="sheet">${mainSVG}</div>
+<div class="tb"><div><i>Sheet</i><b>LEAN-TO ASSEMBLY — EXPLODED ISOMETRIC</b></div><div><i>Date</i><b style="font-size:17px">${esc(today)}</b></div><div><i>Scale</i><b style="font-size:17px">NTS</b></div></div>
+<h2>Assembly sequence</h2><ol class="steps">${steps.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>
+<h2>Connection details</h2><div class="grid">${detHTML}</div>
+<p class="note">Layers are lifted apart to show the order they go together; numbers match the sequence. Details are not to scale. This is a planning guide, not an engineered drawing — follow local code and the fastener makers' instructions.</p>
+</div></body></html>`;
+}
+$('#asmBtn').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([assemblyHTML()],{type:'text/html'}));
+  const w=window.open(url,'_blank'); if(!w) location.href=url;
+};
 $('#bpBtn').onclick=()=>{
   const url=URL.createObjectURL(new Blob([blueprintHTML()],{type:'text/html'}));
   const w=window.open(url,'_blank');
